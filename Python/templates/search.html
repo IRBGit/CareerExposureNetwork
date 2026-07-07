@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search Professionals</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <h1>Find a Professional</h1>
+
+    <form>
+
+        <label>Career Category:</label>
+        <select>
+            <option>Technology</option>
+            <option>Healthcare</option>
+            <option>Business</option>
+            <option>Engineering</option>
+            <option>Education</option>
+        </select>
+
+        <br><br>
+
+        <label>Location:</label>
+        <input type="text" placeholder="City or State">
+
+        <br><br>
+
+        <label>Delivery Mode:</label>
+        <select>
+            <option>Virtual</option>
+            <option>In Person</option>
+        </select>
+
+        <br><br>
+
+        <label>Service Type:</label>
+        <select>
+            <option>Guest Lecture</option>
+            <option>Career Q&A</option>
+            <option>Mock Interview</option>
+            <option>Day-in-the-Life Talk</option>
+        </select>
+
+        <br><br>
+
+        <button type="submit">Search</button>
+
+    </form>
+
+    <hr>
+
+    <h2>Available Professionals</h2>
+
+    <div>
+        <h3>Alex Johnson</h3>
+        <p>Software Engineer</p>
+        <p>Virtual Career Talk</p>
+        <button>View Profile</button>
+    </div>
+
+    <br>
+
+    <a href="/">Back to Home</a>
+
+</body>
+
+</html>
