@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Professional Profile</title>
 
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -11,35 +12,140 @@
 
 <body>
 
-    <h1>Professional Profile</h1>
+    <div class="profile-container">
 
-    <div>
-        <h2>Jane Smith</h2>
+        <h1>Professional Profile</h1>
 
-        <p><strong>Career Field:</strong> Software Engineering</p>
+        <section class="profile-header">
 
-        <p><strong>Employer:</strong> Example Technology Company</p>
+            <h2>Jane Smith</h2>
 
-        <p><strong>Alma Mater:</strong> Illinois State University</p>
+            <p class="career-title">Software Engineer</p>
 
-        <p><strong>Preferred Audience:</strong> High School Students</p>
+            <p>Chicago, Illinois</p>
 
-        <p><strong>Services Offered:</strong></p>
+            <p class="verified-badge">
+                Verified Professional
+            </p>
 
-        <ul>
-            <li>Guest Lecture</li>
-            <li>Career Q&A Session</li>
-            <li>Mock Interview</li>
-            <li>Day-in-the-Life Talk</li>
-        </ul>
+        </section>
 
-        <p><strong>Availability:</strong> Virtual sessions on weekdays</p>
+        <section class="profile-section">
+
+            <h2>About</h2>
+
+            <p>
+                Jane is a software engineer who develops web applications
+                and enjoys helping students learn about careers in technology.
+            </p>
+
+            <p>
+                <strong>Career Field:</strong>
+                Software Engineering
+            </p>
+
+            <p>
+                <strong>Employer:</strong>
+                Example Technology Company
+            </p>
+
+            <p>
+                <strong>Alma Mater:</strong>
+                Illinois State University
+            </p>
+
+            <p>
+                <strong>Preferred Audience:</strong>
+                High School Students
+            </p>
+
+            <p>
+                <strong>Availability:</strong>
+                Virtual sessions on weekdays
+            </p>
+
+        </section>
+
+        <section class="profile-section">
+
+            <h2>Available Services</h2>
+
+            <div class="service-card">
+
+                <h3>Virtual Career Q&amp;A</h3>
+
+                <p>
+                    Students can ask questions about software engineering,
+                    college preparation, technical skills, and daily work
+                    responsibilities.
+                </p>
+
+                <p>
+                    <strong>Delivery Mode:</strong>
+                    Virtual
+                </p>
+
+                <p>
+                    <strong>Duration:</strong>
+                    45 minutes
+                </p>
+
+                <p>
+                    <strong>Price:</strong>
+                    Free
+                </p>
+
+                <p>
+                    <strong>Prerequisites:</strong>
+                    At least 10 students should attend.
+                </p>
+
+                <a href="/request-session" class="button-link">
+                    Request Session
+                </a>
+
+            </div>
+
+            <div class="service-card">
+
+                <h3>Mock Interview</h3>
+
+                <p>
+                    A practice interview for students interested in technology
+                    careers, followed by feedback and career advice.
+                </p>
+
+                <p>
+                    <strong>Delivery Mode:</strong>
+                    Virtual
+                </p>
+
+                <p>
+                    <strong>Duration:</strong>
+                    30 minutes
+                </p>
+
+                <p>
+                    <strong>Price:</strong>
+                    Free
+                </p>
+
+                <p>
+                    <strong>Prerequisites:</strong>
+                    Student should provide a resume before the session.
+                </p>
+
+                <a href="/request-session" class="button-link">
+                    Request Session
+                </a>
+
+            </div>
+
+        </section>
+
+        <a href="/search">Back to Search</a>
 
     </div>
-
-    <br>
-
-    <a href="/">Back to Home</a>
 
 </body>
 

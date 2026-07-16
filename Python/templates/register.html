@@ -1,9 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Create Account</title>
+
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 
@@ -11,32 +14,53 @@
 
     <h1>Create Account</h1>
 
-    <form>
-        <label>Name:</label>
-        <input type="text" name="name">
+    <form method="POST" action="/register">
+
+        <label for="name">Name:</label>
+        <input
+            type="text"
+            id="name"
+            name="name"
+            placeholder="Please enter your full name"
+            required
+        >
 
         <br><br>
 
-        <label>Email:</label>
-        <input type="email" name="email">
+        <label for="email">Email:</label>
+        <input
+            type="email"
+            id="email"
+            name="email"
+            placeholder="Please enter your email"
+            required
+        >
 
         <br><br>
 
-        <label>Password:</label>
-        <input type="password" name="password">
+        <label for="password">Password:</label>
+        <input
+            type="password"
+            id="password"
+            name="password"
+            placeholder="Please enter your password"
+            required
+        >
 
         <br><br>
 
-        <label>Account Type:</label>
-        <select name="role">
-            <option>Professional</option>
-            <option>School/Organization</option>
-            <option>Parent</option>
+        <label for="role">Account Type:</label>
+        <select id="role" name="role" required>
+            <option value="">Please select an account type</option>
+            <option value="professional">Professional</option>
+            <option value="organization">School/Organization</option>
+            <option value="parent">Parent</option>
         </select>
 
         <br><br>
 
         <button type="submit">Register</button>
+
     </form>
 
     <br>
@@ -44,4 +68,5 @@
     <a href="/">Back to Home</a>
 
 </body>
+
 </html>

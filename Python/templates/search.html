@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Search Professionals</title>
 
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -13,41 +14,57 @@
 
     <h1>Find a Professional</h1>
 
-    <form>
+    <form method="GET" action="/search" class="search-form">
 
-        <label>Career Category:</label>
-        <select>
-            <option>Technology</option>
-            <option>Healthcare</option>
-            <option>Business</option>
-            <option>Engineering</option>
-            <option>Education</option>
+        <label for="category">Career Category:</label>
+        <select id="category" name="category">
+            <option value="">All Categories</option>
+            <option value="technology">Technology</option>
+            <option value="healthcare">Healthcare</option>
+            <option value="business">Business</option>
+            <option value="engineering">Engineering</option>
+            <option value="education">Education</option>
         </select>
 
-        <br><br>
+        <label for="location">Location:</label>
+        <input
+            type="text"
+            id="location"
+            name="location"
+            placeholder="City or State"
+        >
 
-        <label>Location:</label>
-        <input type="text" placeholder="City or State">
-
-        <br><br>
-
-        <label>Delivery Mode:</label>
-        <select>
-            <option>Virtual</option>
-            <option>In Person</option>
+        <label for="delivery_mode">Delivery Mode:</label>
+        <select id="delivery_mode" name="delivery_mode">
+            <option value="">Any Delivery Mode</option>
+            <option value="virtual">Virtual</option>
+            <option value="in_person">In Person</option>
         </select>
 
-        <br><br>
-
-        <label>Service Type:</label>
-        <select>
-            <option>Guest Lecture</option>
-            <option>Career Q&A</option>
-            <option>Mock Interview</option>
-            <option>Day-in-the-Life Talk</option>
+        <label for="service_type">Service Type:</label>
+        <select id="service_type" name="service_type">
+            <option value="">Any Service Type</option>
+            <option value="guest_lecture">Guest Lecture</option>
+            <option value="career_qa">Career Q&amp;A</option>
+            <option value="mock_interview">Mock Interview</option>
+            <option value="day_in_life">Day-in-the-Life Talk</option>
         </select>
 
-        <br><br>
+        <label for="price_type">Price:</label>
+        <select id="price_type" name="price_type">
+            <option value="">Free or Paid</option>
+            <option value="free">Free</option>
+            <option value="paid">Paid</option>
+        </select>
+
+        <label for="audience_age">Audience Age:</label>
+        <select id="audience_age" name="audience_age">
+            <option value="">Any Age Group</option>
+            <option value="elementary">Elementary School</option>
+            <option value="middle">Middle School</option>
+            <option value="high">High School</option>
+            <option value="college">College</option>
+        </select>
 
         <button type="submit">Search</button>
 
@@ -57,14 +74,31 @@
 
     <h2>Available Professionals</h2>
 
-    <div>
-        <h3>Alex Johnson</h3>
-        <p>Software Engineer</p>
-        <p>Virtual Career Talk</p>
-        <button>View Profile</button>
-    </div>
+    <div class="professional-card">
+        <h3>Jane Smith</h3>
 
-    <br>
+        <p>
+            <strong>Career:</strong>
+            Software Engineer
+        </p>
+
+        <p>
+            <strong>Location:</strong>
+            Chicago, Illinois
+        </p>
+
+        <p>
+            <strong>Service:</strong>
+            Virtual Career Talk
+        </p>
+
+        <p>
+            <strong>Price:</strong>
+            Free
+        </p>
+
+        <a href="/profile" class="button-link">View Profile</a>
+    </div>
 
     <a href="/">Back to Home</a>
 
