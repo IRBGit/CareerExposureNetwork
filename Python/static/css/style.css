@@ -1,20 +1,516 @@
+/* ==================================================
+   COLOR PALETTE
+   These variables control the main website colors.
+   ================================================== */
+
+:root {
+    --primary: #1f4e78;
+    --primary-dark: #163a5a;
+    --secondary: #2a9d8f;
+    --background: #f4f8fb;
+    --surface: #ffffff;
+    --text: #1f2933;
+    --muted-text: #5f6c7b;
+    --border: #d7e0e8;
+}
+
+
+/* ==================================================
+   GENERAL PAGE STYLES
+   Used throughout the entire website.
+   ================================================== */
+
+* {
+    box-sizing: border-box;
+}
+
 body {
     font-family: Arial, sans-serif;
     text-align: center;
-    margin-top: 50px;
+    margin: 0;
+    background-color: var(--background);
+    color: var(--text);
 }
 
 h1 {
     font-size: 40px;
+    color: var(--primary-dark);
 }
+
+h2,
+h3 {
+    color: var(--primary-dark);
+}
+
+a {
+    color: var(--primary);
+}
+
+a:hover {
+    color: var(--secondary);
+}
+
+
+/* ==================================================
+   STANDARD BUTTONS
+   Used for normal HTML button elements.
+   ================================================== */
 
 button {
     padding: 10px 20px;
     margin: 10px;
     cursor: pointer;
+    border: none;
+    border-radius: 6px;
+    background-color: var(--primary);
+    color: white;
+    font-weight: bold;
 }
 
-input, select {
-    padding: 8px;
+button:hover {
+    background-color: var(--primary-dark);
+}
+
+
+/* ==================================================
+   STANDARD FORM FIELDS
+   Used for inputs, dropdowns, and text areas.
+   ================================================== */
+
+input,
+select,
+textarea {
+    padding: 10px;
     margin: 5px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background-color: white;
+    font-family: Arial, sans-serif;
+}
+
+
+/* ==================================================
+   LOGIN AND REGISTRATION FORMS
+   Places fields vertically instead of side by side.
+   ================================================== */
+
+form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    width: 280px;
+    margin-bottom: 15px;
+    text-align: left;
+}
+
+.form-group label {
+    margin-bottom: 5px;
+}
+
+.form-group input {
+    width: 100%;
+    margin: 0;
+}
+
+
+/* ==================================================
+   SEARCH PAGE
+   Controls the professional search filters.
+   ================================================== */
+
+.search-form {
+    max-width: 500px;
+    margin: 0 auto 30px;
+    text-align: left;
+    align-items: stretch;
+}
+
+.search-form label {
+    display: block;
+    margin-top: 14px;
+    margin-bottom: 5px;
+}
+
+.search-form input,
+.search-form select {
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+}
+
+.search-form button {
+    align-self: center;
+    margin-top: 20px;
+}
+
+
+/* ==================================================
+   PROFESSIONAL SEARCH RESULT CARDS
+   Displays professionals on the search page.
+   ================================================== */
+
+.professional-card {
+    max-width: 500px;
+    margin: 20px auto;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background-color: var(--surface);
+    box-shadow: 0 4px 12px rgba(31, 78, 120, 0.08);
+    text-align: left;
+}
+
+
+/* ==================================================
+   LINK BUTTONS
+   Makes links look like buttons.
+   ================================================== */
+
+.button-link {
+    display: inline-block;
+    padding: 10px 15px;
+    background-color: var(--primary);
+    color: white;
+    text-decoration: none;
+    border-radius: 6px;
+    font-weight: bold;
+}
+
+.button-link:hover {
+    background-color: var(--primary-dark);
+    color: white;
+}
+
+
+/* ==================================================
+   PROFESSIONAL PROFILE PAGE
+   Controls the profile layout and service cards.
+   ================================================== */
+
+.profile-container {
+    max-width: 750px;
+    margin: 0 auto;
+    padding: 30px 20px;
+    text-align: left;
+}
+
+.profile-container > h1 {
+    text-align: center;
+}
+
+.profile-header {
+    margin-bottom: 30px;
+    text-align: center;
+}
+
+.career-title {
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.verified-badge {
+    display: inline-block;
+    padding: 6px 12px;
+    background-color: #e2f5f1;
+    border: 1px solid var(--secondary);
+    color: #17685f;
+    border-radius: 20px;
+    font-weight: bold;
+}
+
+.profile-section {
+    margin-bottom: 30px;
+}
+
+.service-card {
+    margin-bottom: 20px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background-color: var(--surface);
+    box-shadow: 0 4px 12px rgba(31, 78, 120, 0.08);
+}
+
+.service-card h3 {
+    margin-top: 0;
+}
+
+
+/* ==================================================
+   SESSION REQUEST PAGE
+   Controls the request form and its fields.
+   ================================================== */
+
+.request-container {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 30px 20px;
+}
+
+.request-form {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    margin-bottom: 25px;
+    text-align: left;
+}
+
+.request-form label {
+    margin-top: 15px;
+    margin-bottom: 6px;
+    font-weight: bold;
+}
+
+.request-form input,
+.request-form select,
+.request-form textarea {
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+}
+
+.request-form button {
+    align-self: center;
+    margin-top: 20px;
+}
+
+
+/* ==================================================
+   REQUEST CONFIRMATION PAGE
+   Displays the confirmation message after submission.
+   ================================================== */
+
+.confirmation-container {
+    max-width: 600px;
+    margin: 100px auto;
+    padding: 30px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background-color: var(--surface);
+    box-shadow: 0 4px 12px rgba(31, 78, 120, 0.08);
+    text-align: center;
+}
+
+
+/* ==================================================
+   HOMEPAGE CONTAINER
+   Sets the maximum width of the homepage.
+   ================================================== */
+
+.home-container {
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+
+/* ==================================================
+   HOMEPAGE HERO SECTION
+   Controls the title, introduction, and main buttons.
+   ================================================== */
+
+.hero-section {
+    padding: 55px 20px 65px;
+    text-align: center;
+    background: linear-gradient(
+        135deg,
+        #ffffff 0%,
+        #eaf4f8 100%
+    );
+    border-radius: 0 0 24px 24px;
+}
+
+.hero-section h1 {
+    margin-bottom: 20px;
+    font-size: 44px;
+    color: var(--primary-dark);
+}
+
+.hero-text {
+    max-width: 700px;
+    margin: 0 auto 30px;
+    font-size: 19px;
+    line-height: 1.6;
+    color: var(--muted-text);
+}
+
+.hero-buttons {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+
+/* ==================================================
+   HOMEPAGE LINK BUTTONS
+   Primary and secondary call-to-action buttons.
+   ================================================== */
+
+.primary-button,
+.secondary-button {
+    display: inline-block;
+    padding: 12px 22px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.primary-button {
+    background-color: var(--primary);
+    color: white;
+    box-shadow: 0 4px 10px rgba(31, 78, 120, 0.18);
+}
+
+.primary-button:hover {
+    background-color: var(--primary-dark);
+    color: white;
+}
+
+.secondary-button {
+    border: 1px solid var(--primary);
+    color: var(--primary);
+    background-color: white;
+}
+
+.secondary-button:hover {
+    background-color: #eaf2f8;
+    color: var(--primary-dark);
+}
+
+
+/* ==================================================
+   HOW IT WORKS SECTION
+   Displays the three homepage steps vertically.
+   ================================================== */
+
+.how-it-works {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 45px 20px 70px;
+}
+
+.how-it-works h2 {
+    margin-bottom: 10px;
+    text-align: center;
+}
+
+.section-description {
+    max-width: 650px;
+    margin: 0 auto 30px;
+    line-height: 1.5;
+    text-align: center;
+    color: var(--muted-text);
+}
+
+.steps-container {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.step-card {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    width: 100%;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background-color: var(--surface);
+    box-shadow: 0 4px 12px rgba(31, 78, 120, 0.08);
+    text-align: left;
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.step-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(31, 78, 120, 0.12);
+}
+
+.step-number {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--secondary);
+    color: white;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.step-content h3 {
+    margin-top: 0;
+    margin-bottom: 8px;
+}
+
+.step-content p {
+    margin: 0;
+    line-height: 1.5;
+    color: var(--muted-text);
+}
+
+
+/* ==================================================
+   MOBILE RESPONSIVE STYLES
+   Adjusts layouts for phones and smaller screens.
+   ================================================== */
+
+@media (max-width: 600px) {
+    h1 {
+        font-size: 34px;
+    }
+
+    .hero-section {
+        padding: 40px 15px 50px;
+    }
+
+    .hero-section h1 {
+        font-size: 34px;
+    }
+
+    .hero-text {
+        font-size: 17px;
+    }
+
+    .hero-buttons {
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .primary-button,
+    .secondary-button {
+        width: 220px;
+    }
+
+    .step-card {
+        align-items: flex-start;
+        padding: 18px;
+    }
+
+    .step-number {
+        width: 40px;
+        height: 40px;
+        font-size: 18px;
+    }
+
+    .search-form,
+    .request-container,
+    .profile-container {
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+
+    .confirmation-container {
+        margin: 50px 15px;
+    }
 }

@@ -1,24 +1,103 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Career Exposure Network</title>
+
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
+
 <body>
 
-    <h1>Career Exposure Network</h1>
+    <main class="home-container">
 
-    <p>Connecting students with professionals for career exploration.</p>
+        <section class="hero-section">
 
-<a href="/login">
-    <button>Login</button>
-</a>
+            <h1>Career Exposure Network</h1>
 
-<a href="/register">
-    <button>Register</button>
-</a>
+            <p class="hero-text">
+                Connect with verified professionals and explore real career paths
+                through virtual talks, Q&amp;A sessions, mock interviews, and
+                day-in-the-life experiences.
+            </p>
+
+            <div class="hero-buttons">
+
+                <a href="/search" class="primary-button">
+                    Find Professionals
+                </a>
+
+                <a href="/login" class="secondary-button">
+                    Login
+                </a>
+
+                <a href="/register" class="secondary-button">
+                    Register
+                </a>
+
+            </div>
+
+        </section>
+
+        <section class="how-it-works">
+
+    <h2>How It Works</h2>
+
+    <p class="section-description">
+        Getting started is simple. Follow these three steps to connect with
+        professionals and request a career-exposure session.
+    </p>
+
+    <div class="steps-container">
+
+        <div class="step-card">
+            <div class="step-number">1</div>
+
+            <div class="step-content">
+                <h3>Create an Account</h3>
+
+                <p>
+                    Register as a parent, school, youth organization,
+                    or professional.
+                </p>
+            </div>
+        </div>
+
+        <div class="step-card">
+            <div class="step-number">2</div>
+
+            <div class="step-content">
+                <h3>Explore Careers</h3>
+
+                <p>
+                    Search professionals by career field, location,
+                    delivery mode, and service type.
+                </p>
+            </div>
+        </div>
+
+        <div class="step-card">
+            <div class="step-number">3</div>
+
+            <div class="step-content">
+                <h3>Request a Session</h3>
+
+                <p>
+                    Select a service and submit a session request with your
+                    preferred date and audience information.
+                </p>
+            </div>
+        </div>
+
+    </div>
+
+</section>
+
+    </main>
 
 </body>
+
 </html>
