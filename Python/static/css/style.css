@@ -119,6 +119,52 @@ form {
 
 
 /* ==================================================
+   IDENTITY VERIFICATION SECTION
+   Used on the registration page to verify users.
+   ================================================== */
+
+.verification-section {
+    width: 350px;
+    margin: 20px 0 15px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background-color: var(--surface);
+    box-shadow: 0 4px 12px rgba(31, 78, 120, 0.08);
+    text-align: left;
+}
+
+.verification-section h2 {
+    margin-top: 0;
+    margin-bottom: 10px;
+    font-size: 20px;
+    text-align: center;
+}
+
+.verification-section .form-group {
+    width: 100%;
+}
+
+.verification-description {
+    margin: 0 0 15px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted-text);
+}
+
+.verification-note {
+    margin: 0;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    background-color: #e2f5f1;
+    border: 1px solid var(--secondary);
+    border-radius: 6px;
+    color: #17685f;
+}
+
+
+/* ==================================================
    SEARCH PAGE
    Controls the professional search filters.
    ================================================== */

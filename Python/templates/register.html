@@ -14,7 +14,7 @@
 
     <h1>Create Account</h1>
 
-    <form method="POST" action="/register">
+    <form method="POST" action="/register" enctype="multipart/form-data">
 
         <label for="name">Name:</label>
         <input
@@ -57,7 +57,34 @@
             <option value="parent">Parent</option>
         </select>
 
-        <br><br>
+        <section class="verification-section">
+
+            <h2>Identity Verification</h2>
+
+            <p class="verification-description">
+                To keep the platform safe, all accounts must verify their
+                identity before requesting or offering sessions. Please
+                upload a photo of your government-issued ID.
+            </p>
+
+            <div class="form-group">
+                <label for="id_document">Government-Issued ID:</label>
+                <input
+                    type="file"
+                    id="id_document"
+                    name="id_document"
+                    accept="image/png, image/jpeg, application/pdf"
+                    required
+                >
+            </div>
+
+            <p class="verification-note">
+                Your ID is used only to confirm your identity through a third-party
+                service. It will not be stored on our servers and will be deleted 
+                after verification.
+            </p>
+
+        </section>
 
         <button type="submit">Register</button>
 
