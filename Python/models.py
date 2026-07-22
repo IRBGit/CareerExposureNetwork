@@ -63,3 +63,60 @@ class ProfessionalProfile(db.Model):
     location = db.Column(db.String(120), default="", nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class ServiceOffering(db.Model):
+    __tablename__ = "service_offerings"
+
+    id = db.Column(db.Integer, primary_key=True)
+    professional_id = db.Column(db.Integer, db.ForeignKey("professional_profiles.id"), nullable=False, index=True)
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, default="", nullable=False)
+    category = db.Column(db.String(120), nullable=False)
+    mode = db.Column(db.String(50), nullable=False)
+    duration_minutes = db.Column(db.Integer, nullable=False)
+    price_type = db.Column(db.String(30), nullable=False, default="free")
+    price_amount = db.Column(db.Numeric(10, 2), nullable=True)
+    prerequisites = db.Column(db.Text, default="", nullable=False)
+    active = db.Column(db.Boolean, default=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class SessionRequest(db.Model):
+    __tablename__ = "session_requests"
+
+    id = db.Column(db.Integer, primary_key=True)
+    requester_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    service_id = db.Column(db.Integer, db.ForeignKey("service_offerings.id"), nullable=False, index=True)
+    proposed_times = db.Column(db.Text, default="", nullable=False)
+    audience_description = db.Column(db.Text, default="", nullable=False)
+    student_count = db.Column(db.Integer, nullable=True)
+    status = db.Column(db.String(30), nullable=False, default="pending")
+    meeting_link = db.Column(db.String(500), default="", nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class Report(db.Model):
+    __tablename__ = "reports"
+
+    id = db.Column(db.Integer, primary_key=True)
+    reporter_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    reported_user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    session_request_id = db.Column(db.Integer, db.ForeignKey("session_requests.id"), nullable=True, index=True)
+    reason = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(30), nullable=False, default="open")
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class AuditLog(db.Model):
+    __tablename__ = "audit_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    actor_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True, index=True)
+    action = db.Column(db.String(120), nullable=False)
+    target_type = db.Column(db.String(80), nullable=False)
+    target_id = db.Column(db.Integer, nullable=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
