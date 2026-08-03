@@ -3,79 +3,192 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
     <title>Request a Session</title>
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
 </head>
 
 <body>
+
+    {% include "_navbar.html" %}
 
     <div class="request-container">
 
         <h1>Request a Session</h1>
 
-        <p>
-            Complete the form below to request a session with Jane Smith.
-        </p>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash-message {{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
 
-        <form method="POST" action="/request-session" class="request-form">
+        <section class="professional-card">
 
-            <label for="service">Service:</label>
-            <select id="service" name="service" required>
-                <option value="">Select a service</option>
-                <option value="career_qa">Virtual Career Q&amp;A</option>
-                <option value="mock_interview">Mock Interview</option>
-            </select>
+            <h2>{{ service.title }}</h2>
 
-            <label for="proposed_date">Proposed Date:</label>
+            <p>
+                <strong>Professional:</strong>
+                {{ professional_user.name }}
+            </p>
+
+            <p>
+                <strong>Career:</strong>
+                {{ professional.career_field }}
+            </p>
+
+            <p>
+                <strong>Description:</strong>
+                {{ service.description or "No description provided." }}
+            </p>
+
+            <p>
+                <strong>Delivery Mode:</strong>
+                {{ service.mode|replace("_", " ")|title }}
+            </p>
+
+            <p>
+                <strong>Duration:</strong>
+                {{ service.duration_minutes }} minutes
+            </p>
+
+            <p>
+                <strong>Price:</strong>
+                {{ service.price_type|title }}
+
+                {% if service.price_amount is not none %}
+                    — ${{ service.price_amount }}
+                {% endif %}
+            </p>
+
+            {% if service.prerequisites %}
+                <p>
+                    <strong>Prerequisites:</strong>
+                    {{ service.prerequisites }}
+                </p>
+            {% endif %}
+
+        </section>
+
+        <form
+            method="POST"
+            action="{{ url_for('request_session') }}"
+            class="request-form"
+        >
+
+            <input
+                type="hidden"
+                name="service_id"
+                value="{{ service.id }}"
+            >
+
+            <label for="proposed_date">
+                Preferred Date:
+            </label>
+
             <input
                 type="date"
                 id="proposed_date"
                 name="proposed_date"
+                value="{{ request.form.get('proposed_date', '') }}"
                 required
             >
 
-            <label for="proposed_time">Proposed Time:</label>
+            <label for="proposed_time">
+                Preferred Time:
+            </label>
+
             <input
                 type="time"
                 id="proposed_time"
                 name="proposed_time"
+                value="{{ request.form.get('proposed_time', '') }}"
                 required
             >
 
-            <label for="audience_description">Audience Description:</label>
+            <label for="alternative_date">
+                Alternative Date:
+            </label>
+
+            <input
+                type="date"
+                id="alternative_date"
+                name="alternative_date"
+                value="{{ request.form.get('alternative_date', '') }}"
+            >
+
+            <label for="alternative_time">
+                Alternative Time:
+            </label>
+
+            <input
+                type="time"
+                id="alternative_time"
+                name="alternative_time"
+                value="{{ request.form.get('alternative_time', '') }}"
+            >
+
+            <label for="audience_description">
+                Audience Description:
+            </label>
+
             <textarea
                 id="audience_description"
                 name="audience_description"
                 rows="4"
-                placeholder="Example: High school computer science students"
+                placeholder="Example: High school students interested in engineering"
                 required
-            ></textarea>
+            >{{ request.form.get('audience_description', '') }}</textarea>
 
-            <label for="student_count">Estimated Number of Students:</label>
+            <label for="student_count">
+                Estimated Number of Students:
+            </label>
+
             <input
                 type="number"
                 id="student_count"
                 name="student_count"
                 min="1"
+                value="{{ request.form.get('student_count', '') }}"
                 required
             >
 
-            <label for="message">Message:</label>
+            <label for="message">
+                Message to the Professional:
+            </label>
+
             <textarea
                 id="message"
                 name="message"
                 rows="5"
-                placeholder="Include any questions or special requests"
-            ></textarea>
+                placeholder="Include questions, accommodations, or other details"
+            >{{ request.form.get('message', '') }}</textarea>
 
-            <button type="submit">Submit Request</button>
+            <button type="submit">
+                Submit Request
+            </button>
 
         </form>
 
-        <a href="/profile">Back to Profile</a>
+        <p>
+            <a href="{{ url_for('search') }}">
+                Back to Search
+            </a>
+        </p>
 
     </div>
 

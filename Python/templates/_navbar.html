@@ -17,13 +17,25 @@
         </span>
 
         {% if current_user.role == "professional" %}
+
             <a href="{{ url_for('professional_setup') }}">
                 Edit Professional Profile
             </a>
+
+            <a href="{{ url_for('professional_requests') }}">
+                Incoming Requests
+            </a>
+
         {% elif current_user.role in ("parent", "organization") %}
+
             <a href="{{ url_for('requester_setup') }}">
                 Edit Account
             </a>
+
+            <a href="{{ url_for('my_requests') }}">
+                My Requests
+            </a>
+
         {% endif %}
 
         <a href="{{ url_for('profile') }}">

@@ -585,4 +585,8 @@ form {
     margin-left: auto;
     color: #34495e;
 }
+
+.preserve-lines {
+    white-space: pre-line;
+}
 }
