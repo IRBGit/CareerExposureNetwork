@@ -3,149 +3,333 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Professional Profile</title>
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <title>My Profile</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
 </head>
 
 <body>
 
-    <div class="profile-container">
+    {% include "_navbar.html" %}
 
-        <h1>Professional Profile</h1>
+    <main class="profile-container">
+
+        <h1>My Profile</h1>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+
+                <div class="flash-messages">
+
+                    {% for category, message in messages %}
+
+                        <div class="flash-message {{ category }}">
+                            {{ message }}
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            {% endif %}
+        {% endwith %}
 
         <section class="profile-header">
 
-            <h2>Jane Smith</h2>
+            <h2>{{ current_user.name }}</h2>
 
-            <p class="career-title">Software Engineer</p>
-
-            <p>Chicago, Illinois</p>
-
-            <p class="verified-badge">
-                Verified Professional
+            <p>
+                <strong>Email:</strong>
+                {{ current_user.email }}
             </p>
+
+            <p>
+                <strong>Account Type:</strong>
+                {{ current_user.role|replace("_", " ")|title }}
+            </p>
+
+            <p>
+                <strong>Account Status:</strong>
+                {{ current_user.active_state|title }}
+            </p>
+
+            {% if current_user.verification_status == "verified" %}
+
+                <p class="verified-badge">
+                    Verified Account
+                </p>
+
+            {% else %}
+
+                <p>
+                    <strong>Verification:</strong>
+                    {{ current_user.verification_status|title }}
+                </p>
+
+            {% endif %}
 
         </section>
 
-        <section class="profile-section">
+        {% if current_user.role == "professional" %}
 
-            <h2>About</h2>
+            <section class="profile-section">
 
-            <p>
-                Jane is a software engineer who develops web applications
-                and enjoys helping students learn about careers in technology.
-            </p>
+                <h2>Professional Information</h2>
 
-            <p>
-                <strong>Career Field:</strong>
-                Software Engineering
-            </p>
+                {% if professional %}
 
-            <p>
-                <strong>Employer:</strong>
-                Example Technology Company
-            </p>
+                    <p>
+                        <strong>Career Field:</strong>
+                        {{ professional.career_field or "Not provided" }}
+                    </p>
 
-            <p>
-                <strong>Alma Mater:</strong>
-                Illinois State University
-            </p>
+                    <p>
+                        <strong>Employer or Affiliation:</strong>
+                        {{ professional.employer_or_affiliation or "Not provided" }}
+                    </p>
 
-            <p>
-                <strong>Preferred Audience:</strong>
-                High School Students
-            </p>
+                    <p>
+                        <strong>Alma Mater:</strong>
+                        {{ professional.alma_mater or "Not provided" }}
+                    </p>
 
-            <p>
-                <strong>Availability:</strong>
-                Virtual sessions on weekdays
-            </p>
+                    <p>
+                        <strong>Preferred Audience:</strong>
+                        {{ professional.preferred_audience or "Not provided" }}
+                    </p>
 
-        </section>
+                    <p>
+                        <strong>Location:</strong>
+                        {{ professional.location or "Not provided" }}
+                    </p>
 
-        <section class="profile-section">
+                    <p>
+                        <strong>Bio:</strong>
+                    </p>
 
-            <h2>Available Services</h2>
+                    <p>
+                        {{ professional.bio or "No professional bio has been added." }}
+                    </p>
 
-            <div class="service-card">
+                    <p>
+                        <strong>Service Conditions:</strong>
+                    </p>
 
-                <h3>Virtual Career Q&amp;A</h3>
+                    <p>
+                        {{ professional.service_conditions or "No general service conditions provided." }}
+                    </p>
+
+                {% else %}
+
+                    <p>
+                        Your professional profile has not been completed.
+                    </p>
+
+                {% endif %}
+
+                <div class="profile-actions">
+
+                    <a
+                        href="{{ url_for('professional_setup') }}"
+                        class="button-link"
+                    >
+                        Edit Professional Profile
+                    </a>
+
+                    <a
+                        href="{{ url_for('professional_requests') }}"
+                        class="button-link"
+                    >
+                        View Incoming Requests
+                    </a>
+
+                </div>
+
+            </section>
+
+            <section class="profile-section">
+
+                <h2>My Service Listings</h2>
+
+                {% if services %}
+
+                    {% for service in services %}
+
+                        <div class="service-card">
+
+                            <h3>{{ service.title }}</h3>
+
+                            <p>
+                                {{ service.description or "No description provided." }}
+                            </p>
+
+                            <p>
+                                <strong>Category:</strong>
+                                {{ service.category|title }}
+                            </p>
+
+                            <p>
+                                <strong>Delivery Mode:</strong>
+                                {{ service.mode|replace("_", " ")|title }}
+                            </p>
+
+                            <p>
+                                <strong>Duration:</strong>
+                                {{ service.duration_minutes }} minutes
+                            </p>
+
+                            <p>
+                                <strong>Price:</strong>
+                                {{ service.price_type|title }}
+
+                                {% if service.price_amount is not none %}
+                                    — ${{ service.price_amount }}
+                                {% endif %}
+                            </p>
+
+                            {% if service.prerequisites %}
+
+                                <p>
+                                    <strong>Prerequisites:</strong>
+                                    {{ service.prerequisites }}
+                                </p>
+
+                            {% endif %}
+
+                            <p>
+                                <strong>Listing Status:</strong>
+
+                                {% if service.active %}
+                                    Active
+                                {% else %}
+                                    Inactive
+                                {% endif %}
+                            </p>
+
+                        </div>
+
+                    {% endfor %}
+
+                {% else %}
+
+                    <div class="service-card">
+
+                        <h3>No Service Listings</h3>
+
+                        <p>
+                            Complete your professional setup to create
+                            your first service.
+                        </p>
+
+                    </div>
+
+                {% endif %}
+
+            </section>
+
+        {% elif current_user.role in ("parent", "organization") %}
+
+            <section class="profile-section">
+
+                {% if current_user.role == "organization" %}
+                    <h2>School or Organization Information</h2>
+                {% else %}
+                    <h2>Parent or Guardian Information</h2>
+                {% endif %}
+
+                {% if requester_profile %}
+
+                    {% if current_user.role == "organization" %}
+
+                        <p>
+                            <strong>Organization Name:</strong>
+                            {{ requester_profile.organization_name or "Not provided" }}
+                        </p>
+
+                        <p>
+                            <strong>Adult Contact Person:</strong>
+                            {{ requester_profile.contact_person or "Not provided" }}
+                        </p>
+
+                    {% else %}
+
+                        <p>
+                            <strong>Parent or Guardian:</strong>
+                            {{ current_user.name }}
+                        </p>
+
+                    {% endif %}
+
+                    <p>
+                        <strong>Location:</strong>
+                        {{ requester_profile.location or "Not provided" }}
+                    </p>
+
+                    <p>
+                        <strong>Student Age Range:</strong>
+                        {{ requester_profile.student_age_range or "Not provided" }}
+                    </p>
+
+                {% else %}
+
+                    <p>
+                        Your requester account information has not
+                        been completed.
+                    </p>
+
+                {% endif %}
+
+                <div class="profile-actions">
+
+                    <a
+                        href="{{ url_for('requester_setup') }}"
+                        class="button-link"
+                    >
+                        Edit Account
+                    </a>
+
+                    <a
+                        href="{{ url_for('search') }}"
+                        class="button-link"
+                    >
+                        Search Services
+                    </a>
+
+                    <a
+                        href="{{ url_for('my_requests') }}"
+                        class="button-link"
+                    >
+                        View My Requests
+                    </a>
+
+                </div>
+
+            </section>
+
+        {% else %}
+
+            <section class="profile-section">
+
+                <h2>Administrative Account</h2>
 
                 <p>
-                    Students can ask questions about software engineering,
-                    college preparation, technical skills, and daily work
-                    responsibilities.
+                    This account has administrative access to the platform.
                 </p>
 
-                <p>
-                    <strong>Delivery Mode:</strong>
-                    Virtual
-                </p>
+            </section>
 
-                <p>
-                    <strong>Duration:</strong>
-                    45 minutes
-                </p>
+        {% endif %}
 
-                <p>
-                    <strong>Price:</strong>
-                    Free
-                </p>
-
-                <p>
-                    <strong>Prerequisites:</strong>
-                    At least 10 students should attend.
-                </p>
-
-                <a href="/request-session" class="button-link">
-                    Request Session
-                </a>
-
-            </div>
-
-            <div class="service-card">
-
-                <h3>Mock Interview</h3>
-
-                <p>
-                    A practice interview for students interested in technology
-                    careers, followed by feedback and career advice.
-                </p>
-
-                <p>
-                    <strong>Delivery Mode:</strong>
-                    Virtual
-                </p>
-
-                <p>
-                    <strong>Duration:</strong>
-                    30 minutes
-                </p>
-
-                <p>
-                    <strong>Price:</strong>
-                    Free
-                </p>
-
-                <p>
-                    <strong>Prerequisites:</strong>
-                    Student should provide a resume before the session.
-                </p>
-
-                <a href="/request-session" class="button-link">
-                    Request Session
-                </a>
-
-            </div>
-
-        </section>
-
-        <a href="/search">Back to Search</a>
-
-    </div>
+    </main>
 
 </body>
 

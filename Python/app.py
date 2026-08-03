@@ -325,7 +325,34 @@ def register_routes(app):
     @app.route("/profile")
     @login_required
     def profile():
-        return render_template("profile.html")
+        professional = None
+        services = []
+        requester_profile = None
+
+        if current_user.role == "professional":
+            professional = ProfessionalProfile.query.filter_by(
+                user_id=current_user.id
+            ).first()
+
+            if professional is not None:
+                services = (
+                    ServiceOffering.query
+                    .filter_by(professional_id=professional.id)
+                    .order_by(ServiceOffering.created_at.desc())
+                    .all()
+                )
+
+        elif current_user.role in ("parent", "organization"):
+            requester_profile = OrganizationProfile.query.filter_by(
+                user_id=current_user.id
+            ).first()
+
+        return render_template(
+            "profile.html",
+            professional=professional,
+            services=services,
+            requester_profile=requester_profile,
+        )
 
 
     @app.route("/professional/setup", methods=["GET", "POST"])
