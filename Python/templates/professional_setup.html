@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Professional Setup</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+    <div class="profile-container">
+
+        <h1>Complete Your Professional Profile</h1>
+
+        <p>
+            Add your career information and create your first
+            service listing.
+        </p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash-message {{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <form
+            method="POST"
+            action="{{ url_for('professional_setup') }}"
+        >
+
+            <h2>Professional Information</h2>
+
+            <label for="career_field">
+                Career Field:
+            </label>
+
+            <input
+                type="text"
+                id="career_field"
+                name="career_field"
+                value="{{ professional.career_field }}"
+                placeholder="Example: Registered Nursing"
+                required
+            >
+
+            <label for="employer_or_affiliation">
+                Employer or Affiliation:
+            </label>
+
+            <input
+                type="text"
+                id="employer_or_affiliation"
+                name="employer_or_affiliation"
+                value="{{ professional.employer_or_affiliation }}"
+                placeholder="Example: Central Illinois Hospital"
+            >
+
+            <label for="alma_mater">
+                Alma Mater:
+            </label>
+
+            <input
+                type="text"
+                id="alma_mater"
+                name="alma_mater"
+                value="{{ professional.alma_mater }}"
+                placeholder="Example: Illinois State University"
+            >
+
+            <label for="preferred_audience">
+                Preferred Audience:
+            </label>
+
+            <input
+                type="text"
+                id="preferred_audience"
+                name="preferred_audience"
+                value="{{ professional.preferred_audience }}"
+                placeholder="Example: High School Students"
+            >
+
+            <label for="location">
+                Location:
+            </label>
+
+            <input
+                type="text"
+                id="location"
+                name="location"
+                value="{{ professional.location }}"
+                placeholder="Example: Springfield, Illinois"
+                required
+            >
+
+            <label for="bio">
+                Professional Bio:
+            </label>
+
+            <textarea
+                id="bio"
+                name="bio"
+                rows="5"
+                placeholder="Describe your experience and career."
+            >{{ professional.bio }}</textarea>
+
+            <label for="service_conditions">
+                General Service Conditions:
+            </label>
+
+            <textarea
+                id="service_conditions"
+                name="service_conditions"
+                rows="3"
+                placeholder="Example: Weekday sessions only"
+            >{{ professional.service_conditions }}</textarea>
+
+            <hr>
+
+            <h2>First Service Offering</h2>
+
+            <label for="title">
+                Service Title:
+            </label>
+
+            <input
+                type="text"
+                id="title"
+                name="title"
+                value="{{ service.title if service else '' }}"
+                placeholder="Example: Nursing Career Talk"
+                required
+            >
+
+            <label for="description">
+                Service Description:
+            </label>
+
+            <textarea
+                id="description"
+                name="description"
+                rows="5"
+                placeholder="Describe what students will learn."
+            >{{ service.description if service else '' }}</textarea>
+
+            <label for="category">
+                Career Category:
+            </label>
+
+            <select
+                id="category"
+                name="category"
+                required
+            >
+                <option value="">Select a category</option>
+
+                <option
+                    value="technology"
+                    {% if service and service.category == "technology" %}
+                        selected
+                    {% endif %}
+                >
+                    Technology
+                </option>
+
+                <option
+                    value="healthcare"
+                    {% if service and service.category == "healthcare" %}
+                        selected
+                    {% endif %}
+                >
+                    Healthcare
+                </option>
+
+                <option
+                    value="business"
+                    {% if service and service.category == "business" %}
+                        selected
+                    {% endif %}
+                >
+                    Business
+                </option>
+
+                <option
+                    value="engineering"
+                    {% if service and service.category == "engineering" %}
+                        selected
+                    {% endif %}
+                >
+                    Engineering
+                </option>
+
+                <option
+                    value="education"
+                    {% if service and service.category == "education" %}
+                        selected
+                    {% endif %}
+                >
+                    Education
+                </option>
+
+                <option
+                    value="other"
+                    {% if service and service.category == "other" %}
+                        selected
+                    {% endif %}
+                >
+                    Other
+                </option>
+            </select>
+
+            <label for="mode">
+                Delivery Mode:
+            </label>
+
+            <select
+                id="mode"
+                name="mode"
+                required
+            >
+                <option value="">Select a delivery mode</option>
+
+                <option
+                    value="virtual"
+                    {% if service and service.mode == "virtual" %}
+                        selected
+                    {% endif %}
+                >
+                    Virtual
+                </option>
+
+                <option
+                    value="in_person"
+                    {% if service and service.mode == "in_person" %}
+                        selected
+                    {% endif %}
+                >
+                    In Person
+                </option>
+
+                <option
+                    value="hybrid"
+                    {% if service and service.mode == "hybrid" %}
+                        selected
+                    {% endif %}
+                >
+                    Hybrid
+                </option>
+            </select>
+
+            <label for="duration_minutes">
+                Duration in Minutes:
+            </label>
+
+            <input
+                type="number"
+                id="duration_minutes"
+                name="duration_minutes"
+                min="1"
+                value="{{ service.duration_minutes if service else '' }}"
+                placeholder="Example: 45"
+                required
+            >
+
+            <label for="price_type">
+                Price Type:
+            </label>
+
+            <select
+                id="price_type"
+                name="price_type"
+                required
+            >
+                <option
+                    value="free"
+                    {% if not service or service.price_type == "free" %}
+                        selected
+                    {% endif %}
+                >
+                    Free
+                </option>
+
+                <option
+                    value="paid"
+                    {% if service and service.price_type == "paid" %}
+                        selected
+                    {% endif %}
+                >
+                    Paid
+                </option>
+            </select>
+
+            <label for="price_amount">
+                Price Amount:
+            </label>
+
+            <input
+                type="number"
+                id="price_amount"
+                name="price_amount"
+                min="0"
+                step="0.01"
+                value="{{ service.price_amount if service and service.price_amount is not none else '' }}"
+                placeholder="Leave blank for free services"
+            >
+
+            <label for="prerequisites">
+                Prerequisites:
+            </label>
+
+            <textarea
+                id="prerequisites"
+                name="prerequisites"
+                rows="3"
+                placeholder="Example: An adult organizer must attend."
+            >{{ service.prerequisites if service else '' }}</textarea>
+
+            <button type="submit">
+                Save Profile and Service
+            </button>
+
+        </form>
+
+        <p>
+            <a href="{{ url_for('search') }}">
+                Back to Search
+            </a>
+        </p>
+
+    </div>
+
+</body>
+
+</html>

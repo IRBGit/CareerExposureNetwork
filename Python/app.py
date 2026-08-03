@@ -141,6 +141,10 @@ def register_routes(app):
                 user_id=user.id,
                 document_uploaded=bool(id_document and id_document.filename),
             )
+
+            # Save the provider's result directly on the user account.
+            user.verification_status = result.status
+
             db.session.add(
                 VerificationRecord(
                     user_id=user.id,
@@ -181,9 +185,58 @@ def register_routes(app):
                 flash("Invalid email or password.", "error")
                 return render_template("login.html"), 401
 
+            verification_record = (
+                VerificationRecord.query
+                .filter_by(user_id=user.id)
+                .order_by(VerificationRecord.created_at.desc())
+                .first()
+            )
+
+            if verification_record and user.verification_status != "verified":
+                provider = get_verification_provider()
+
+                verification_result = provider.check_status(
+                    verification_record.reference_token
+                )
+
+                verification_record.status = verification_result.status
+                verification_record.notes = verification_result.notes
+                user.verification_status = verification_result.status
+
             login_user(user)
-            log_audit_event(user.id, "user_logged_in", "user", user.id)
+            log_audit_event(
+                user.id,
+                "user_logged_in",
+                "user",
+                user.id,
+            )
             db.session.commit()
+
+            # New professionals must complete their profile
+            # and create a service before continuing.
+            if user.role == "professional":
+                professional = ProfessionalProfile.query.filter_by(
+                    user_id=user.id
+                ).first()
+
+                profile_complete = bool(
+                    professional
+                    and professional.career_field
+                    and professional.location
+                )
+
+                has_service = bool(
+                    professional
+                    and ServiceOffering.query.filter_by(
+                        professional_id=professional.id,
+                        active=True,
+                    ).first()
+                )
+
+                if not profile_complete or not has_service:
+                    return redirect(
+                        url_for("professional_setup")
+                    )
 
             return redirect(url_for("profile"))
 
@@ -202,9 +255,302 @@ def register_routes(app):
     def profile():
         return render_template("profile.html")
 
+
+    @app.route("/professional/setup", methods=["GET", "POST"])
+    @login_required
+    def professional_setup():
+        if current_user.role != "professional":
+            flash(
+                "Only professional accounts can access this page.",
+                "error",
+            )
+            return redirect(url_for("profile"))
+
+        professional = ProfessionalProfile.query.filter_by(
+            user_id=current_user.id
+        ).first()
+
+        if professional is None:
+            professional = ProfessionalProfile(
+                user_id=current_user.id,
+                career_field="",
+            )
+            db.session.add(professional)
+            db.session.flush()
+
+        service = (
+            ServiceOffering.query
+            .filter_by(professional_id=professional.id)
+            .order_by(ServiceOffering.id.asc())
+            .first()
+        )
+
+        if request.method == "POST":
+            career_field = request.form.get(
+                "career_field", ""
+            ).strip()
+
+            employer = request.form.get(
+                "employer_or_affiliation", ""
+            ).strip()
+
+            alma_mater = request.form.get(
+                "alma_mater", ""
+            ).strip()
+
+            preferred_audience = request.form.get(
+                "preferred_audience", ""
+            ).strip()
+
+            location = request.form.get(
+                "location", ""
+            ).strip()
+
+            bio = request.form.get(
+                "bio", ""
+            ).strip()
+
+            service_conditions = request.form.get(
+                "service_conditions", ""
+            ).strip()
+
+            title = request.form.get(
+                "title", ""
+            ).strip()
+
+            description = request.form.get(
+                "description", ""
+            ).strip()
+
+            category = request.form.get(
+                "category", ""
+            ).strip()
+
+            mode = request.form.get(
+                "mode", ""
+            ).strip()
+
+            duration_text = request.form.get(
+                "duration_minutes", ""
+            ).strip()
+
+            price_type = request.form.get(
+                "price_type", "free"
+            ).strip()
+
+            price_text = request.form.get(
+                "price_amount", ""
+            ).strip()
+
+            prerequisites = request.form.get(
+                "prerequisites", ""
+            ).strip()
+
+            if (
+                not career_field
+                or not location
+                or not title
+                or not category
+                or not mode
+                or not duration_text
+            ):
+                flash(
+                    "Please complete all required fields.",
+                    "error",
+                )
+
+                return render_template(
+                    "professional_setup.html",
+                    professional=professional,
+                    service=service,
+                ), 400
+
+            try:
+                duration_minutes = int(duration_text)
+
+                if duration_minutes <= 0:
+                    raise ValueError
+            except ValueError:
+                flash(
+                    "Duration must be a positive whole number.",
+                    "error",
+                )
+
+                return render_template(
+                    "professional_setup.html",
+                    professional=professional,
+                    service=service,
+                ), 400
+
+            price_amount = None
+
+            if price_type == "paid":
+                try:
+                    price_amount = float(price_text)
+
+                    if price_amount < 0:
+                        raise ValueError
+                except ValueError:
+                    flash(
+                        "Enter a valid price for a paid service.",
+                        "error",
+                    )
+
+                    return render_template(
+                        "professional_setup.html",
+                        professional=professional,
+                        service=service,
+                    ), 400
+
+            professional.career_field = career_field
+            professional.employer_or_affiliation = employer
+            professional.alma_mater = alma_mater
+            professional.preferred_audience = preferred_audience
+            professional.location = location
+            professional.bio = bio
+            professional.service_conditions = service_conditions
+
+            current_user.location = location
+            current_user.organization_affiliation = employer
+
+            if service is None:
+                service = ServiceOffering(
+                    professional_id=professional.id,
+                    title=title,
+                    description=description,
+                    category=category,
+                    mode=mode,
+                    duration_minutes=duration_minutes,
+                    price_type=price_type,
+                    price_amount=price_amount,
+                    prerequisites=prerequisites,
+                    active=True,
+                )
+
+                db.session.add(service)
+                db.session.flush()
+
+                log_audit_event(
+                    current_user.id,
+                    "service_created",
+                    "service_offering",
+                    service.id,
+                )
+            else:
+                service.title = title
+                service.description = description
+                service.category = category
+                service.mode = mode
+                service.duration_minutes = duration_minutes
+                service.price_type = price_type
+                service.price_amount = price_amount
+                service.prerequisites = prerequisites
+                service.active = True
+
+            log_audit_event(
+                current_user.id,
+                "professional_profile_updated",
+                "professional_profile",
+                professional.id,
+            )
+
+            db.session.commit()
+
+            flash(
+                "Your professional profile and service were saved.",
+                "success",
+            )
+
+            return redirect(url_for("search"))
+
+        return render_template(
+            "professional_setup.html",
+            professional=professional,
+            service=service,
+        )
+
     @app.route("/search")
     def search():
-        return render_template("search.html")
+        category = request.args.get("category", "").strip()
+        location = request.args.get("location", "").strip()
+        mode = request.args.get("delivery_mode", "").strip()
+        service_type = request.args.get("service_type", "").strip()
+        price_type = request.args.get("price_type", "").strip()
+        audience_age = request.args.get("audience_age", "").strip()
+
+        query = (
+            db.session.query(
+                ServiceOffering,
+                ProfessionalProfile,
+                User,
+            )
+            .join(
+                ProfessionalProfile,
+                ServiceOffering.professional_id == ProfessionalProfile.id,
+            )
+            .join(
+                User,
+                ProfessionalProfile.user_id == User.id,
+            )
+            .filter(ServiceOffering.active.is_(True))
+            .filter(User.verification_status == "verified")
+            .filter(User.active_state == "active")
+        )
+
+        if category:
+            query = query.filter(
+                ServiceOffering.category.ilike(f"%{category}%")
+            )
+
+        if location:
+            query = query.filter(
+                ProfessionalProfile.location.ilike(f"%{location}%")
+            )
+
+        if mode:
+            query = query.filter(
+                ServiceOffering.mode.ilike(f"%{mode}%")
+            )
+
+        if price_type:
+            query = query.filter(
+                ServiceOffering.price_type.ilike(f"%{price_type}%")
+            )
+
+        service_type_names = {
+            "guest_lecture": "Guest Lecture",
+            "career_qa": "Career Q&A",
+            "mock_interview": "Mock Interview",
+            "day_in_life": "Day-in-the-Life",
+        }
+
+        if service_type:
+            service_name = service_type_names.get(
+                service_type,
+                service_type,
+            )
+
+            query = query.filter(
+                ServiceOffering.title.ilike(f"%{service_name}%")
+            )
+
+        if audience_age:
+            query = query.filter(
+                ProfessionalProfile.preferred_audience.ilike(
+                    f"%{audience_age}%"
+                )
+            )
+
+        results = query.order_by(
+            ServiceOffering.created_at.desc()
+        ).all()
+
+        print("SEARCH RESULTS FOUND:", len(results), request.args.to_dict())
+
+        return render_template(
+            "search.html",
+            results=results,
+        )
 
     @app.route("/request-session", methods=["GET", "POST"])
     @login_required
