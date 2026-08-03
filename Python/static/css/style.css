@@ -559,4 +559,30 @@ form {
     .confirmation-container {
         margin: 50px 15px;
     }
+
+
+    .site-nav {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 24px;
+    margin-bottom: 24px;
+    background: white;
+    border-bottom: 1px solid #d4dde7;
+}
+
+.site-nav a {
+    color: #174a78;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.site-nav a:hover {
+    text-decoration: underline;
+}
+
+.signed-in-user {
+    margin-left: auto;
+    color: #34495e;
+}
 }

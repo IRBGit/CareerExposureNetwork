@@ -155,11 +155,35 @@ def register_routes(app):
                 )
             )
 
-            log_audit_event(user.id, "user_registered", "user", user.id)
+            log_audit_event(
+                user.id,
+                "user_registered",
+                "user",
+                user.id,
+            )
+
             db.session.commit()
 
-            flash("Account created. You can now log in.", "success")
-            return redirect(url_for("login"))
+            # Sign the new user in immediately so they can
+            # continue directly to the appropriate setup page.
+            login_user(user)
+
+            flash(
+                "Account created successfully. Complete your profile below.",
+                "success",
+            )
+
+            if role == "professional":
+                return redirect(
+                    url_for("professional_setup")
+                )
+
+            if role in ("parent", "organization"):
+                return redirect(
+                    url_for("requester_setup")
+                )
+
+            return redirect(url_for("profile"))
 
         return render_template("register.html")
 
@@ -176,11 +200,18 @@ def register_routes(app):
                 return render_template("login.html"), 401
 
             if user.active_state == "suspended":
-                flash("This account has been suspended. Contact an administrator.", "error")
+                flash(
+                    "This account has been suspended. "
+                    "Contact an administrator.",
+                    "error",
+                )
                 return render_template("login.html"), 403
 
             try:
-                password_hasher.verify(user.password_hash, password)
+                password_hasher.verify(
+                    user.password_hash,
+                    password,
+                )
             except VerifyMismatchError:
                 flash("Invalid email or password.", "error")
                 return render_template("login.html"), 401
@@ -188,32 +219,44 @@ def register_routes(app):
             verification_record = (
                 VerificationRecord.query
                 .filter_by(user_id=user.id)
-                .order_by(VerificationRecord.created_at.desc())
+                .order_by(
+                    VerificationRecord.created_at.desc()
+                )
                 .first()
             )
 
-            if verification_record and user.verification_status != "verified":
+            if (
+                verification_record
+                and user.verification_status != "verified"
+            ):
                 provider = get_verification_provider()
 
                 verification_result = provider.check_status(
                     verification_record.reference_token
                 )
 
-                verification_record.status = verification_result.status
-                verification_record.notes = verification_result.notes
-                user.verification_status = verification_result.status
+                verification_record.status = (
+                    verification_result.status
+                )
+                verification_record.notes = (
+                    verification_result.notes
+                )
+                user.verification_status = (
+                    verification_result.status
+                )
 
             login_user(user)
+
             log_audit_event(
                 user.id,
                 "user_logged_in",
                 "user",
                 user.id,
             )
+
             db.session.commit()
 
-            # New professionals must complete their profile
-            # and create a service before continuing.
+            # Incomplete professionals go to professional setup.
             if user.role == "professional":
                 professional = ProfessionalProfile.query.filter_by(
                     user_id=user.id
@@ -238,6 +281,35 @@ def register_routes(app):
                         url_for("professional_setup")
                     )
 
+                return redirect(url_for("profile"))
+
+            # Incomplete parents and organizations go to requester setup.
+            if user.role in ("parent", "organization"):
+                requester_profile = OrganizationProfile.query.filter_by(
+                    user_id=user.id
+                ).first()
+
+                requester_complete = bool(
+                    requester_profile
+                    and requester_profile.location
+                    and requester_profile.student_age_range
+                )
+
+                if user.role == "organization":
+                    requester_complete = bool(
+                        requester_complete
+                        and requester_profile.organization_name
+                        and requester_profile.contact_person
+                    )
+
+                if not requester_complete:
+                    return redirect(
+                        url_for("requester_setup")
+                    )
+
+                return redirect(url_for("search"))
+
+            # Admins and any other valid roles.
             return redirect(url_for("profile"))
 
         return render_template("login.html")
@@ -467,6 +539,110 @@ def register_routes(app):
             "professional_setup.html",
             professional=professional,
             service=service,
+        )
+
+    @app.route("/requester/setup", methods=["GET", "POST"])
+    @login_required
+    def requester_setup():
+        if current_user.role not in ("parent", "organization"):
+            flash(
+                "Only parent and organization accounts can access this page.",
+                "error",
+            )
+            return redirect(url_for("profile"))
+
+        requester_profile = OrganizationProfile.query.filter_by(
+            user_id=current_user.id
+        ).first()
+
+        if requester_profile is None:
+            requester_profile = OrganizationProfile(
+                user_id=current_user.id,
+                organization_name=current_user.name,
+                account_type=current_user.role,
+                contact_person=current_user.name,
+            )
+            db.session.add(requester_profile)
+            db.session.flush()
+
+        if request.method == "POST":
+            location = request.form.get(
+                "location",
+                "",
+            ).strip()
+
+            student_age_range = request.form.get(
+                "student_age_range",
+                "",
+            ).strip()
+
+            organization_name = request.form.get(
+                "organization_name",
+                "",
+            ).strip()
+
+            contact_person = request.form.get(
+                "contact_person",
+                "",
+            ).strip()
+
+            if current_user.role == "parent":
+                organization_name = current_user.name
+                contact_person = current_user.name
+
+            if not location or not student_age_range:
+                flash(
+                    "Please complete all required fields.",
+                    "error",
+                )
+                return render_template(
+                    "requester_setup.html",
+                    requester_profile=requester_profile,
+                ), 400
+
+            if current_user.role == "organization":
+                if not organization_name or not contact_person:
+                    flash(
+                        "Organization name and contact person are required.",
+                        "error",
+                    )
+                    return render_template(
+                        "requester_setup.html",
+                        requester_profile=requester_profile,
+                    ), 400
+
+            requester_profile.organization_name = organization_name
+            requester_profile.account_type = current_user.role
+            requester_profile.location = location
+            requester_profile.student_age_range = student_age_range
+            requester_profile.contact_person = contact_person
+
+            current_user.location = location
+
+            if current_user.role == "organization":
+                current_user.organization_affiliation = organization_name
+            else:
+                current_user.organization_affiliation = ""
+
+            log_audit_event(
+                current_user.id,
+                "requester_profile_updated",
+                "organization_profile",
+                requester_profile.id,
+            )
+
+            db.session.commit()
+
+            flash(
+                "Your account information was saved.",
+                "success",
+            )
+
+            return redirect(url_for("search"))
+
+        return render_template(
+            "requester_setup.html",
+            requester_profile=requester_profile,
         )
 
     @app.route("/search")
