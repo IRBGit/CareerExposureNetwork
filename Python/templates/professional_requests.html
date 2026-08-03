@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Incoming Session Requests</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+    {% include "_navbar.html" %}
+
+    <main class="request-container">
+
+        <h1>Incoming Session Requests</h1>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash-message {{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% if incoming_requests %}
+
+            {% for session_request, service, requester, requester_profile in incoming_requests %}
+
+                <section class="professional-card">
+
+                    <h2>{{ service.title }}</h2>
+
+                    <p>
+                        <strong>Requested by:</strong>
+                        {{ requester.name }}
+                    </p>
+
+                    <p>
+                        <strong>Account Type:</strong>
+                        {{ requester.role|title }}
+                    </p>
+
+                    {% if requester_profile %}
+
+                        {% if requester.role == "organization" %}
+                            <p>
+                                <strong>Organization:</strong>
+                                {{ requester_profile.organization_name }}
+                            </p>
+                        {% endif %}
+
+                        <p>
+                            <strong>Location:</strong>
+                            {{ requester_profile.location }}
+                        </p>
+
+                        <p>
+                            <strong>Student Age Range:</strong>
+                            {{ requester_profile.student_age_range }}
+                        </p>
+
+                    {% endif %}
+
+                    <p>
+                        <strong>Proposed Times:</strong>
+                    </p>
+
+                    <p class="preserve-lines">
+                        {{ session_request.proposed_times }}
+                    </p>
+
+                    <p>
+                        <strong>Audience and Message:</strong>
+                    </p>
+
+                    <p class="preserve-lines">
+                        {{ session_request.audience_description }}
+                    </p>
+
+                    <p>
+                        <strong>Estimated Students:</strong>
+                        {{ session_request.student_count or "Not provided" }}
+                    </p>
+
+                    <p>
+                        <strong>Status:</strong>
+                        <span class="request-status">
+                            {{ session_request.status|replace("_", " ")|title }}
+                        </span>
+                    </p>
+
+                    {% if session_request.status == "pending" %}
+
+                        <div class="request-actions">
+
+                            <button
+                                type="button"
+                                class="request-action"
+                                data-url="{{ url_for(
+                                    'api_accept_session_request',
+                                    session_request_id=session_request.id
+                                ) }}"
+                            >
+                                Accept
+                            </button>
+
+                            <button
+                                type="button"
+                                class="request-action"
+                                data-url="{{ url_for(
+                                    'api_decline_session_request',
+                                    session_request_id=session_request.id
+                                ) }}"
+                            >
+                                Decline
+                            </button>
+
+                            <button
+                                type="button"
+                                class="request-action"
+                                data-url="{{ url_for(
+                                    'api_request_changes_session_request',
+                                    session_request_id=session_request.id
+                                ) }}"
+                            >
+                                Request Changes
+                            </button>
+
+                        </div>
+
+                    {% endif %}
+
+                </section>
+
+            {% endfor %}
+
+        {% else %}
+
+            <section class="professional-card">
+
+                <h2>No Incoming Requests</h2>
+
+                <p>
+                    Requests for your services will appear here.
+                </p>
+
+            </section>
+
+        {% endif %}
+
+    </main>
+
+    <script>
+        document.querySelectorAll(".request-action").forEach((button) => {
+            button.addEventListener("click", async () => {
+                button.disabled = true;
+
+                try {
+                    const response = await fetch(button.dataset.url, {
+                        method: "POST"
+                    });
+
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        alert(data.error || "Unable to update the request.");
+                        button.disabled = false;
+                        return;
+                    }
+
+                    window.location.reload();
+                } catch (error) {
+                    alert("Unable to contact the server.");
+                    button.disabled = false;
+                }
+            });
+        });
+    </script>
+
+</body>
+
+</html>

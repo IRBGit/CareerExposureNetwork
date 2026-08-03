@@ -155,11 +155,35 @@ def register_routes(app):
                 )
             )
 
-            log_audit_event(user.id, "user_registered", "user", user.id)
+            log_audit_event(
+                user.id,
+                "user_registered",
+                "user",
+                user.id,
+            )
+
             db.session.commit()
 
-            flash("Account created. You can now log in.", "success")
-            return redirect(url_for("login"))
+            # Sign the new user in immediately so they can
+            # continue directly to the appropriate setup page.
+            login_user(user)
+
+            flash(
+                "Account created successfully. Complete your profile below.",
+                "success",
+            )
+
+            if role == "professional":
+                return redirect(
+                    url_for("professional_setup")
+                )
+
+            if role in ("parent", "organization"):
+                return redirect(
+                    url_for("requester_setup")
+                )
+
+            return redirect(url_for("profile"))
 
         return render_template("register.html")
 
@@ -176,11 +200,18 @@ def register_routes(app):
                 return render_template("login.html"), 401
 
             if user.active_state == "suspended":
-                flash("This account has been suspended. Contact an administrator.", "error")
+                flash(
+                    "This account has been suspended. "
+                    "Contact an administrator.",
+                    "error",
+                )
                 return render_template("login.html"), 403
 
             try:
-                password_hasher.verify(user.password_hash, password)
+                password_hasher.verify(
+                    user.password_hash,
+                    password,
+                )
             except VerifyMismatchError:
                 flash("Invalid email or password.", "error")
                 return render_template("login.html"), 401
@@ -188,32 +219,44 @@ def register_routes(app):
             verification_record = (
                 VerificationRecord.query
                 .filter_by(user_id=user.id)
-                .order_by(VerificationRecord.created_at.desc())
+                .order_by(
+                    VerificationRecord.created_at.desc()
+                )
                 .first()
             )
 
-            if verification_record and user.verification_status != "verified":
+            if (
+                verification_record
+                and user.verification_status != "verified"
+            ):
                 provider = get_verification_provider()
 
                 verification_result = provider.check_status(
                     verification_record.reference_token
                 )
 
-                verification_record.status = verification_result.status
-                verification_record.notes = verification_result.notes
-                user.verification_status = verification_result.status
+                verification_record.status = (
+                    verification_result.status
+                )
+                verification_record.notes = (
+                    verification_result.notes
+                )
+                user.verification_status = (
+                    verification_result.status
+                )
 
             login_user(user)
+
             log_audit_event(
                 user.id,
                 "user_logged_in",
                 "user",
                 user.id,
             )
+
             db.session.commit()
 
-            # New professionals must complete their profile
-            # and create a service before continuing.
+            # Incomplete professionals go to professional setup.
             if user.role == "professional":
                 professional = ProfessionalProfile.query.filter_by(
                     user_id=user.id
@@ -238,6 +281,35 @@ def register_routes(app):
                         url_for("professional_setup")
                     )
 
+                return redirect(url_for("profile"))
+
+            # Incomplete parents and organizations go to requester setup.
+            if user.role in ("parent", "organization"):
+                requester_profile = OrganizationProfile.query.filter_by(
+                    user_id=user.id
+                ).first()
+
+                requester_complete = bool(
+                    requester_profile
+                    and requester_profile.location
+                    and requester_profile.student_age_range
+                )
+
+                if user.role == "organization":
+                    requester_complete = bool(
+                        requester_complete
+                        and requester_profile.organization_name
+                        and requester_profile.contact_person
+                    )
+
+                if not requester_complete:
+                    return redirect(
+                        url_for("requester_setup")
+                    )
+
+                return redirect(url_for("search"))
+
+            # Admins and any other valid roles.
             return redirect(url_for("profile"))
 
         return render_template("login.html")
@@ -253,7 +325,34 @@ def register_routes(app):
     @app.route("/profile")
     @login_required
     def profile():
-        return render_template("profile.html")
+        professional = None
+        services = []
+        requester_profile = None
+
+        if current_user.role == "professional":
+            professional = ProfessionalProfile.query.filter_by(
+                user_id=current_user.id
+            ).first()
+
+            if professional is not None:
+                services = (
+                    ServiceOffering.query
+                    .filter_by(professional_id=professional.id)
+                    .order_by(ServiceOffering.created_at.desc())
+                    .all()
+                )
+
+        elif current_user.role in ("parent", "organization"):
+            requester_profile = OrganizationProfile.query.filter_by(
+                user_id=current_user.id
+            ).first()
+
+        return render_template(
+            "profile.html",
+            professional=professional,
+            services=services,
+            requester_profile=requester_profile,
+        )
 
 
     @app.route("/professional/setup", methods=["GET", "POST"])
@@ -469,6 +568,209 @@ def register_routes(app):
             service=service,
         )
 
+
+    @app.route("/professional/requests")
+    @login_required
+    def professional_requests():
+        if current_user.role != "professional":
+            flash(
+                "Only professional accounts can view incoming requests.",
+                "error",
+            )
+            return redirect(url_for("search"))
+
+        professional = ProfessionalProfile.query.filter_by(
+            user_id=current_user.id
+        ).first()
+
+        if professional is None:
+            flash(
+                "Complete your professional profile first.",
+                "error",
+            )
+            return redirect(url_for("professional_setup"))
+
+        incoming_requests = (
+            db.session.query(
+                SessionRequest,
+                ServiceOffering,
+                User,
+                OrganizationProfile,
+            )
+            .join(
+                ServiceOffering,
+                SessionRequest.service_id == ServiceOffering.id,
+            )
+            .join(
+                User,
+                SessionRequest.requester_id == User.id,
+            )
+            .outerjoin(
+                OrganizationProfile,
+                OrganizationProfile.user_id == User.id,
+            )
+            .filter(
+                ServiceOffering.professional_id == professional.id
+            )
+            .order_by(
+                SessionRequest.created_at.desc()
+            )
+            .all()
+        )
+
+        return render_template(
+            "professional_requests.html",
+            incoming_requests=incoming_requests,
+        )
+
+
+    @app.route("/requester/setup", methods=["GET", "POST"])
+    @login_required
+    def requester_setup():
+        if current_user.role not in ("parent", "organization"):
+            flash(
+                "Only parent and organization accounts can access this page.",
+                "error",
+            )
+            return redirect(url_for("profile"))
+
+        requester_profile = OrganizationProfile.query.filter_by(
+            user_id=current_user.id
+        ).first()
+
+        if requester_profile is None:
+            requester_profile = OrganizationProfile(
+                user_id=current_user.id,
+                organization_name=current_user.name,
+                account_type=current_user.role,
+                contact_person=current_user.name,
+            )
+            db.session.add(requester_profile)
+            db.session.flush()
+
+        if request.method == "POST":
+            location = request.form.get(
+                "location",
+                "",
+            ).strip()
+
+            student_age_range = request.form.get(
+                "student_age_range",
+                "",
+            ).strip()
+
+            organization_name = request.form.get(
+                "organization_name",
+                "",
+            ).strip()
+
+            contact_person = request.form.get(
+                "contact_person",
+                "",
+            ).strip()
+
+            if current_user.role == "parent":
+                organization_name = current_user.name
+                contact_person = current_user.name
+
+            if not location or not student_age_range:
+                flash(
+                    "Please complete all required fields.",
+                    "error",
+                )
+                return render_template(
+                    "requester_setup.html",
+                    requester_profile=requester_profile,
+                ), 400
+
+            if current_user.role == "organization":
+                if not organization_name or not contact_person:
+                    flash(
+                        "Organization name and contact person are required.",
+                        "error",
+                    )
+                    return render_template(
+                        "requester_setup.html",
+                        requester_profile=requester_profile,
+                    ), 400
+
+            requester_profile.organization_name = organization_name
+            requester_profile.account_type = current_user.role
+            requester_profile.location = location
+            requester_profile.student_age_range = student_age_range
+            requester_profile.contact_person = contact_person
+
+            current_user.location = location
+
+            if current_user.role == "organization":
+                current_user.organization_affiliation = organization_name
+            else:
+                current_user.organization_affiliation = ""
+
+            log_audit_event(
+                current_user.id,
+                "requester_profile_updated",
+                "organization_profile",
+                requester_profile.id,
+            )
+
+            db.session.commit()
+
+            flash(
+                "Your account information was saved.",
+                "success",
+            )
+
+            return redirect(url_for("search"))
+
+        return render_template(
+            "requester_setup.html",
+            requester_profile=requester_profile,
+        )
+
+    @app.route("/my-requests")
+    @login_required
+    def my_requests():
+        if current_user.role not in ("parent", "organization"):
+            flash(
+                "Only parent and organization accounts can view this page.",
+                "error",
+            )
+            return redirect(url_for("profile"))
+
+        submitted_requests = (
+            db.session.query(
+                SessionRequest,
+                ServiceOffering,
+                ProfessionalProfile,
+                User,
+            )
+            .join(
+                ServiceOffering,
+                SessionRequest.service_id == ServiceOffering.id,
+            )
+            .join(
+                ProfessionalProfile,
+                ServiceOffering.professional_id == ProfessionalProfile.id,
+            )
+            .join(
+                User,
+                ProfessionalProfile.user_id == User.id,
+            )
+            .filter(
+                SessionRequest.requester_id == current_user.id
+            )
+            .order_by(
+                SessionRequest.created_at.desc()
+            )
+            .all()
+        )
+
+        return render_template(
+            "my_requests.html",
+            submitted_requests=submitted_requests,
+        )
+
     @app.route("/search")
     def search():
         category = request.args.get("category", "").strip()
@@ -555,46 +857,157 @@ def register_routes(app):
     @app.route("/request-session", methods=["GET", "POST"])
     @login_required
     def request_session():
+        if current_user.role not in ("parent", "organization"):
+            flash(
+                "Only parent or organization accounts can request sessions.",
+                "error",
+            )
+            return redirect(url_for("search"))
+
+        if not is_user_verified(current_user):
+            flash(
+                "Your account must be verified before requesting a session.",
+                "error",
+            )
+            return redirect(url_for("profile"))
+
+        requester_profile = OrganizationProfile.query.filter_by(
+            user_id=current_user.id
+        ).first()
+
+        requester_complete = bool(
+            requester_profile
+            and requester_profile.location
+            and requester_profile.student_age_range
+        )
+
+        if not requester_complete:
+            flash(
+                "Complete your account information before requesting a session.",
+                "error",
+            )
+            return redirect(url_for("requester_setup"))
+
+        service_id = request.values.get(
+            "service_id",
+            type=int,
+        )
+
+        service = (
+            db.session.get(ServiceOffering, service_id)
+            if service_id
+            else None
+        )
+
+        if service is None or not service.active:
+            flash(
+                "That service is not currently available.",
+                "error",
+            )
+            return redirect(url_for("search"))
+
+        professional_profile = db.session.get(
+            ProfessionalProfile,
+            service.professional_id,
+        )
+
+        professional_user = (
+            db.session.get(
+                User,
+                professional_profile.user_id,
+            )
+            if professional_profile
+            else None
+        )
+
+        if professional_profile is None or professional_user is None:
+            flash(
+                "The professional account for this service could not be found.",
+                "error",
+            )
+            return redirect(url_for("search"))
+
         if request.method == "POST":
-            if current_user.role not in ("organization", "parent"):
-                flash("Only school, parent, or organization accounts can request sessions.", "error")
-                return render_template("request_session.html"), 403
+            proposed_date = request.form.get(
+                "proposed_date",
+                "",
+            ).strip()
 
-            # "Users cannot request or offer student-facing services until marked verified."
-            if not is_user_verified(current_user):
-                flash("Your account must be verified before requesting a session.", "error")
-                return render_template("request_session.html"), 403
+            proposed_time = request.form.get(
+                "proposed_time",
+                "",
+            ).strip()
 
-            service_slug = request.form.get("service", "")
-            service_title = DEMO_SERVICE_SLUG_TO_TITLE.get(service_slug)
-            service = (
-                ServiceOffering.query.filter_by(title=service_title).first()
-                if service_title
-                else None
+            alternative_date = request.form.get(
+                "alternative_date",
+                "",
+            ).strip()
+
+            alternative_time = request.form.get(
+                "alternative_time",
+                "",
+            ).strip()
+
+            audience_description = request.form.get(
+                "audience_description",
+                "",
+            ).strip()
+
+            student_count = request.form.get(
+                "student_count",
+                type=int,
             )
 
-            if service is None:
-                flash("Selected service is not available right now.", "error")
-                return render_template("request_session.html"), 400
+            message = request.form.get(
+                "message",
+                "",
+            ).strip()
 
-            proposed_date = request.form.get("proposed_date", "")
-            proposed_time = request.form.get("proposed_time", "")
-            audience_description = request.form.get("audience_description", "")
-            student_count = request.form.get("student_count", type=int)
-            message = request.form.get("message", "")
+            if (
+                not proposed_date
+                or not proposed_time
+                or not audience_description
+                or student_count is None
+                or student_count < 1
+            ):
+                flash(
+                    "Please complete all required request fields.",
+                    "error",
+                )
+
+                return render_template(
+                    "request_session.html",
+                    service=service,
+                    professional=professional_profile,
+                    professional_user=professional_user,
+                ), 400
+
+            proposed_times = (
+                f"Primary: {proposed_date} at {proposed_time}"
+            )
+
+            if alternative_date and alternative_time:
+                proposed_times += (
+                    f"\nAlternative: "
+                    f"{alternative_date} at {alternative_time}"
+                )
 
             combined_description = audience_description
+
             if message:
-                combined_description = f"{audience_description}\n\nMessage: {message}"
+                combined_description += (
+                    f"\n\nMessage from requester: {message}"
+                )
 
             session_request = SessionRequest(
                 requester_id=current_user.id,
                 service_id=service.id,
-                proposed_times=f"{proposed_date} {proposed_time}".strip(),
+                proposed_times=proposed_times,
                 audience_description=combined_description,
                 student_count=student_count,
                 status="pending",
             )
+
             db.session.add(session_request)
             db.session.flush()
 
@@ -604,11 +1017,22 @@ def register_routes(app):
                 "session_request",
                 session_request.id,
             )
+
             db.session.commit()
 
-            return render_template("request_confirmation.html")
+            return render_template(
+                "request_confirmation.html",
+                session_request=session_request,
+                service=service,
+                professional_user=professional_user,
+            )
 
-        return render_template("request_session.html")
+        return render_template(
+            "request_session.html",
+            service=service,
+            professional=professional_profile,
+            professional_user=professional_user,
+        )
 
 
 def register_service_and_session_routes(app):

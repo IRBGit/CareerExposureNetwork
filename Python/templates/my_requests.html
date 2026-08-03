@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>My Session Requests</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+    {% include "_navbar.html" %}
+
+    <main class="request-container">
+
+        <h1>My Session Requests</h1>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash-message {{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% if submitted_requests %}
+
+            {% for session_request, service, professional, professional_user in submitted_requests %}
+
+                <section class="professional-card">
+
+                    <h2>{{ service.title }}</h2>
+
+                    <p>
+                        <strong>Professional:</strong>
+                        {{ professional_user.name }}
+                    </p>
+
+                    <p>
+                        <strong>Career:</strong>
+                        {{ professional.career_field }}
+                    </p>
+
+                    <p>
+                        <strong>Delivery Mode:</strong>
+                        {{ service.mode|replace("_", " ")|title }}
+                    </p>
+
+                    <p>
+                        <strong>Duration:</strong>
+                        {{ service.duration_minutes }} minutes
+                    </p>
+
+                    <p>
+                        <strong>Proposed Times:</strong>
+                    </p>
+
+                    <p class="preserve-lines">
+                        {{ session_request.proposed_times }}
+                    </p>
+
+                    <p>
+                        <strong>Audience and Message:</strong>
+                    </p>
+
+                    <p class="preserve-lines">
+                        {{ session_request.audience_description }}
+                    </p>
+
+                    <p>
+                        <strong>Estimated Students:</strong>
+                        {{ session_request.student_count }}
+                    </p>
+
+                    <p>
+                        <strong>Status:</strong>
+                        <span class="request-status">
+                            {{ session_request.status|replace("_", " ")|title }}
+                        </span>
+                    </p>
+
+                </section>
+
+            {% endfor %}
+
+        {% else %}
+
+            <section class="professional-card">
+
+                <h2>No Session Requests</h2>
+
+                <p>
+                    You have not submitted any requests yet.
+                </p>
+
+                <a
+                    href="{{ url_for('search') }}"
+                    class="button-link"
+                >
+                    Search Services
+                </a>
+
+            </section>
+
+        {% endif %}
+
+    </main>
+
+</body>
+
+</html>
