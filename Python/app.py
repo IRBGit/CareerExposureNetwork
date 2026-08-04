@@ -3,8 +3,9 @@ from functools import wraps
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
+from flask import Flask, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from Python.db_manager import init_extensions
 from Python.extensions import db, login_manager
@@ -313,6 +314,78 @@ def register_routes(app):
             return redirect(url_for("profile"))
 
         return render_template("login.html")
+
+    def _reset_serializer():
+        return URLSafeTimedSerializer(
+            current_app.config["SECRET_KEY"],
+            salt="password-reset",
+        )
+
+    @app.route("/forgot-password", methods=["GET", "POST"])
+    def forgot_password():
+        if request.method == "POST":
+            email = request.form.get("email", "").strip().lower()
+            user = User.query.filter_by(email=email).first()
+
+            if user is not None:
+                token = _reset_serializer().dumps(user.id)
+                reset_url = url_for(
+                    "reset_password",
+                    token=token,
+                    _external=True,
+                )
+                send_notification(
+                    user.email,
+                    "password_reset",
+                    name=user.name,
+                    reset_url=reset_url,
+                )
+
+            # Same message whether or not the account exists, so this
+            # form can't be used to discover registered email addresses.
+            flash(
+                "If that email has an account, a reset link has been sent.",
+                "success",
+            )
+            return redirect(url_for("login"))
+
+        return render_template("forgot_password.html")
+
+    @app.route("/reset-password/<token>", methods=["GET", "POST"])
+    def reset_password(token):
+        try:
+            user_id = _reset_serializer().loads(token, max_age=3600)  # 1 hour
+        except (BadSignature, SignatureExpired):
+            flash("The reset link is invalid or has expired.", "error")
+            return redirect(url_for("forgot_password"))
+
+        user = db.session.get(User, user_id)
+        if user is None:
+            flash("The reset link is invalid.", "error")
+            return redirect(url_for("forgot_password"))
+
+        if request.method == "POST":
+            password = request.form.get("password", "")
+            confirm = request.form.get("confirm_password", "")
+
+            if not password or password != confirm:
+                flash(
+                    "Please enter matching passwords.",
+                    "error",
+                )
+                return render_template(
+                    "reset_password.html",
+                    token=token,
+                ), 400
+
+            user.password_hash = password_hasher.hash(password)
+            log_audit_event(user.id, "password_reset", "user", user.id)
+            db.session.commit()
+
+            flash("Your password has been reset. Please log in.", "success")
+            return redirect(url_for("login"))
+
+        return render_template("reset_password.html", token=token)
 
     @app.route("/logout")
     @login_required
