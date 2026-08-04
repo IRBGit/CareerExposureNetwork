@@ -1093,12 +1093,19 @@ def register_routes(app):
 
             db.session.commit()
 
-            return render_template(
-                "request_confirmation.html",
-                session_request=session_request,
-                service=service,
-                professional_user=professional_user,
+            send_notification(
+                professional_user.email,
+                "new_request",
+                name=professional_user.name,
+                service_title=service.title,
             )
+
+            flash(
+                "Your session request was submitted successfully.",
+                "success",
+            )
+
+            return redirect(url_for("my_requests"))
 
         return render_template(
             "request_session.html",
@@ -1697,7 +1704,7 @@ def register_service_and_session_routes(app):
             template_name = {
                 "accepted": "request_accepted",
                 "declined": "request_declined",
-                "changes_requested": "schedule_updated",
+                "changes_requested": "request_changes_requested",
             }.get(new_status)
             if template_name:
                 send_notification(requester.email, template_name, name=requester.name, service_title=service.title)

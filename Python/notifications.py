@@ -1,18 +1,16 @@
 """
-Email notifications via smtplib.
+Email notifications for Career Exposure Network.
 
-The brief calls for "basic email notifications... for account verification
-status changes, new requests, accepted sessions, declined sessions, and
-schedule updates."
+The application sends basic email notifications for verification status
+changes, new session requests, accepted or declined requests, requested
+changes, scheduling updates, and password resets.
 
-This is a standalone module -- app.py doesn't call it yet, so adding this
-file can't break anything currently working. Wiring it in later just means
-calling send_notification(...) at the right point in each route (e.g. right
-after a SessionRequest status changes).
+Email failures are handled safely so an unavailable SMTP provider does not
+interrupt the application's normal workflow.
 """
 
-import smtplib
 import os
+import smtplib
 from email.mime.text import MIMEText
 
 
@@ -20,29 +18,57 @@ SMTP_HOST = os.environ.get("SMTP_HOST", "localhost")
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
 SMTP_USERNAME = os.environ.get("SMTP_USERNAME", "")
 SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
-FROM_ADDRESS = os.environ.get("NOTIFICATIONS_FROM_ADDRESS", "no-reply@careerexposurenetwork.org")
+FROM_ADDRESS = os.environ.get(
+    "NOTIFICATIONS_FROM_ADDRESS",
+    "no-reply@careerexposurenetwork.org",
+)
 
 
 NOTIFICATION_TEMPLATES = {
     "verification_status_changed": {
         "subject": "Your verification status has been updated",
-        "body": "Hi {name},\n\nYour account verification status is now: {status}.\n",
+        "body": (
+            "Hi {name},\n\n"
+            "Your account verification status is now: {status}.\n"
+        ),
     },
     "new_request": {
         "subject": "You have a new session request",
-        "body": "Hi {name},\n\nYou've received a new session request for '{service_title}'.\n",
+        "body": (
+            "Hi {name},\n\n"
+            "You've received a new session request for "
+            "'{service_title}'.\n"
+        ),
     },
     "request_accepted": {
         "subject": "Your session request was accepted",
-        "body": "Hi {name},\n\nYour request for '{service_title}' has been accepted.\n",
+        "body": (
+            "Hi {name},\n\n"
+            "Your request for '{service_title}' has been accepted.\n"
+        ),
     },
     "request_declined": {
         "subject": "Your session request was declined",
-        "body": "Hi {name},\n\nYour request for '{service_title}' was declined.\n",
+        "body": (
+            "Hi {name},\n\n"
+            "Your request for '{service_title}' was declined.\n"
+        ),
+    },
+    "request_changes_requested": {
+        "subject": "Changes were requested for your session request",
+        "body": (
+            "Hi {name},\n\n"
+            "The professional requested changes to your session request "
+            "for '{service_title}'.\n"
+        ),
     },
     "schedule_updated": {
         "subject": "Session schedule update",
-        "body": "Hi {name},\n\nThere's an update to your scheduled session for '{service_title}'.\n",
+        "body": (
+            "Hi {name},\n\n"
+            "There's an update to your scheduled session for "
+            "'{service_title}'.\n"
+        ),
     },
     "password_reset": {
         "subject": "Reset your Career Exposure Network password",
@@ -51,22 +77,27 @@ NOTIFICATION_TEMPLATES = {
             "Here is the link to reset your password. "
             "This link will expire in one hour.\n\n"
             "{reset_url}\n\n"
-            "If you didn't request a password reset, you can ignore this email.\n"
+            "If you didn't request a password reset, "
+            "you can ignore this email.\n"
         ),
     },
 }
 
 
-def send_notification(to_email: str, template_name: str, **context) -> bool:
+def send_notification(
+    to_email: str,
+    template_name: str,
+    **context,
+) -> bool:
     """
-    Send a notification email using one of the templates above.
-    Returns True on success, False on failure (never raises -- a failed
-    email should never crash a request/registration/login flow).
+    Send an email using one of the notification templates.
 
-    Example:
-        send_notification(user.email, "request_accepted", name=user.name, service_title=service.title)
+    Returns True when the email is sent successfully. Returns False when
+    the template is invalid, required context is missing, or SMTP fails.
+    Notification failures never interrupt the main application workflow.
     """
     template = NOTIFICATION_TEMPLATES.get(template_name)
+
     if template is None:
         return False
 
@@ -84,11 +115,20 @@ def send_notification(to_email: str, template_name: str, **context) -> bool:
     try:
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
             server.starttls()
+
             if SMTP_USERNAME:
-                server.login(SMTP_USERNAME, SMTP_PASSWORD)
-            server.sendmail(FROM_ADDRESS, [to_email], message.as_string())
+                server.login(
+                    SMTP_USERNAME,
+                    SMTP_PASSWORD,
+                )
+
+            server.sendmail(
+                FROM_ADDRESS,
+                [to_email],
+                message.as_string(),
+            )
+
         return True
+
     except (smtplib.SMTPException, OSError):
-        # Swallow errors deliberately: a broken mail server should never
-        # take down registration, login, or the request workflow.
         return False
