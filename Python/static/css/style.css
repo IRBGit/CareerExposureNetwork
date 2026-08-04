@@ -594,4 +594,46 @@ form {
 .preserve-lines {
     white-space: pre-line;
 }
+
+.service-page-heading,
+.service-card-heading,
+.service-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.service-page-heading {
+    margin-bottom: 24px;
+}
+
+.service-card-heading h2 {
+    margin-bottom: 0;
+}
+
+.service-actions {
+    justify-content: flex-start;
+    margin-top: 18px;
+}
+
+.inline-form {
+    display: inline;
+    margin: 0;
+}
+
+.service-toggle-button {
+    border: none;
+    border-radius: 6px;
+    padding: 10px 16px;
+    background: #b42318;
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.service-toggle-button:hover {
+    background: #8f1c13;
+}
 }

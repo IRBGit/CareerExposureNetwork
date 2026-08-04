@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>{{ page_title }}</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+    {% include "_navbar.html" %}
+
+    {% set category_value = request.form.get(
+        "category",
+        service.category if service else ""
+    ) %}
+
+    {% set mode_value = request.form.get(
+        "mode",
+        service.mode if service else ""
+    ) %}
+
+    {% set price_type_value = request.form.get(
+        "price_type",
+        service.price_type if service else "free"
+    ) %}
+
+    <main class="profile-container">
+
+        <h1>{{ page_title }}</h1>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash-message {{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST">
+
+            <label for="title">
+                Service Title:
+            </label>
+
+            <input
+                type="text"
+                id="title"
+                name="title"
+                value="{{ request.form.get(
+                    'title',
+                    service.title if service else ''
+                ) }}"
+                required
+            >
+
+            <label for="description">
+                Service Description:
+            </label>
+
+            <textarea
+                id="description"
+                name="description"
+                rows="5"
+            >{{ request.form.get(
+                "description",
+                service.description if service else ""
+            ) }}</textarea>
+
+            <label for="category">
+                Career Category:
+            </label>
+
+            <select id="category" name="category" required>
+                <option value="">Select a category</option>
+
+                {% for value, label in [
+                    ("technology", "Technology"),
+                    ("healthcare", "Healthcare"),
+                    ("business", "Business"),
+                    ("engineering", "Engineering"),
+                    ("education", "Education"),
+                    ("other", "Other")
+                ] %}
+
+                    <option
+                        value="{{ value }}"
+                        {% if category_value == value %}
+                            selected
+                        {% endif %}
+                    >
+                        {{ label }}
+                    </option>
+
+                {% endfor %}
+            </select>
+
+            <label for="mode">
+                Delivery Mode:
+            </label>
+
+            <select id="mode" name="mode" required>
+                <option value="">Select a delivery mode</option>
+
+                {% for value, label in [
+                    ("virtual", "Virtual"),
+                    ("in_person", "In Person"),
+                    ("hybrid", "Hybrid")
+                ] %}
+
+                    <option
+                        value="{{ value }}"
+                        {% if mode_value == value %}
+                            selected
+                        {% endif %}
+                    >
+                        {{ label }}
+                    </option>
+
+                {% endfor %}
+            </select>
+
+            <label for="duration_minutes">
+                Duration in Minutes:
+            </label>
+
+            <input
+                type="number"
+                id="duration_minutes"
+                name="duration_minutes"
+                min="1"
+                value="{{ request.form.get(
+                    'duration_minutes',
+                    service.duration_minutes if service else ''
+                ) }}"
+                required
+            >
+
+            <label for="price_type">
+                Price Type:
+            </label>
+
+            <select id="price_type" name="price_type" required>
+                <option
+                    value="free"
+                    {% if price_type_value == "free" %}
+                        selected
+                    {% endif %}
+                >
+                    Free
+                </option>
+
+                <option
+                    value="paid"
+                    {% if price_type_value == "paid" %}
+                        selected
+                    {% endif %}
+                >
+                    Paid
+                </option>
+            </select>
+
+            <div id="price-amount-group">
+
+                <label for="price_amount">
+                    Price Amount:
+                </label>
+
+                <input
+                    type="number"
+                    id="price_amount"
+                    name="price_amount"
+                    min="0"
+                    step="0.01"
+                    value="{{ request.form.get(
+                        'price_amount',
+                        service.price_amount
+                        if service and service.price_amount is not none
+                        else ''
+                    ) }}"
+                >
+
+            </div>
+
+            <label for="prerequisites">
+                Prerequisites:
+            </label>
+
+            <textarea
+                id="prerequisites"
+                name="prerequisites"
+                rows="4"
+            >{{ request.form.get(
+                "prerequisites",
+                service.prerequisites if service else ""
+            ) }}</textarea>
+
+            <div class="service-actions">
+
+                <button type="submit">
+                    {{ submit_label }}
+                </button>
+
+                <a
+                    href="{{ url_for('professional_services') }}"
+                    class="button-link"
+                >
+                    Cancel
+                </a>
+
+            </div>
+
+        </form>
+
+    </main>
+
+    <script>
+        const priceType = document.getElementById("price_type");
+        const priceGroup = document.getElementById(
+            "price-amount-group"
+        );
+        const priceInput = document.getElementById("price_amount");
+
+        function updatePriceField() {
+            const isPaid = priceType.value === "paid";
+
+            priceGroup.style.display = isPaid ? "block" : "none";
+            priceInput.required = isPaid;
+
+            if (!isPaid) {
+                priceInput.value = "";
+            }
+        }
+
+        priceType.addEventListener("change", updatePriceField);
+        updatePriceField();
+    </script>
+
+</body>
+
+</html>
