@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Accept and Schedule Session</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+    {% include "_navbar.html" %}
+
+    <main class="request-container">
+
+        <h1>Accept and Schedule Session</h1>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash-message {{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <section class="professional-card">
+
+            <h2>{{ service.title }}</h2>
+
+            <p>
+                <strong>Requested by:</strong>
+
+                {% if requester %}
+                    {{ requester.name }}
+                {% else %}
+                    Unknown requester
+                {% endif %}
+            </p>
+
+            <p>
+                <strong>Original proposed times:</strong>
+            </p>
+
+            <p class="preserve-lines">
+                {{ original_proposed_times }}
+            </p>
+
+            <form method="POST">
+
+                <label for="confirmed_date">
+                    Confirmed Date:
+                </label>
+
+                <input
+                    type="date"
+                    id="confirmed_date"
+                    name="confirmed_date"
+                    value="{{ request.form.get('confirmed_date', '') }}"
+                    required
+                >
+
+                <label for="confirmed_time">
+                    Confirmed Time:
+                </label>
+
+                <input
+                    type="time"
+                    id="confirmed_time"
+                    name="confirmed_time"
+                    value="{{ request.form.get('confirmed_time', '') }}"
+                    required
+                >
+
+                <label for="meeting_link">
+                    Meeting Link:
+                </label>
+
+                <input
+                    type="url"
+                    id="meeting_link"
+                    name="meeting_link"
+                    value="{{ request.form.get(
+                        'meeting_link',
+                        session_request.meeting_link
+                    ) }}"
+                    placeholder="https://meet.google.com/example"
+                >
+
+                <p>
+                    The meeting link is optional for in-person sessions.
+                </p>
+
+                <div class="request-actions">
+
+                    <button type="submit">
+                        Accept and Schedule
+                    </button>
+
+                    <a
+                        href="{{ url_for('professional_requests') }}"
+                        class="button-link"
+                    >
+                        Cancel
+                    </a>
+
+                </div>
+
+            </form>
+
+        </section>
+
+    </main>
+
+</body>
+
+</html>

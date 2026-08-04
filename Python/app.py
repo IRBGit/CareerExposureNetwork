@@ -1704,6 +1704,192 @@ def register_service_and_session_routes(app):
 
         return jsonify({"id": session_request.id, "status": session_request.status})
 
+    @app.route(
+        "/professional/requests/<int:session_request_id>/schedule",
+        methods=["GET", "POST"],
+    )
+    @login_required
+    def schedule_session_request(session_request_id):
+        if current_user.role != "professional":
+            flash(
+                "Only professional accounts can schedule sessions.",
+                "error",
+            )
+            return redirect(url_for("profile"))
+
+        session_request = db.session.get(
+            SessionRequest,
+            session_request_id,
+        )
+
+        if session_request is None:
+            flash("Session request not found.", "error")
+            return redirect(url_for("professional_requests"))
+
+        service = db.session.get(
+            ServiceOffering,
+            session_request.service_id,
+        )
+
+        professional_profile = ProfessionalProfile.query.filter_by(
+            user_id=current_user.id
+        ).first()
+
+        if (
+            service is None
+            or professional_profile is None
+            or service.professional_id != professional_profile.id
+        ):
+            flash(
+                "You do not have permission to schedule this request.",
+                "error",
+            )
+            return redirect(url_for("professional_requests"))
+
+        requester = db.session.get(
+            User,
+            session_request.requester_id,
+        )
+
+        confirmation_marker = "\n\n--- Confirmed Session ---\n"
+
+        original_proposed_times = (
+            session_request.proposed_times
+            .split(confirmation_marker, 1)[0]
+            .strip()
+        )
+
+        if request.method == "POST":
+            confirmed_date = request.form.get(
+                "confirmed_date",
+                "",
+            ).strip()
+
+            confirmed_time = request.form.get(
+                "confirmed_time",
+                "",
+            ).strip()
+
+            meeting_link = request.form.get(
+                "meeting_link",
+                "",
+            ).strip()
+
+            if not confirmed_date or not confirmed_time:
+                flash(
+                    "Please enter a confirmed date and time.",
+                    "error",
+                )
+
+                return render_template(
+                    "schedule_request.html",
+                    session_request=session_request,
+                    service=service,
+                    requester=requester,
+                    original_proposed_times=original_proposed_times,
+                ), 400
+
+            try:
+                confirmed_datetime = datetime.strptime(
+                    f"{confirmed_date} {confirmed_time}",
+                    "%Y-%m-%d %H:%M",
+                )
+
+                if confirmed_datetime < datetime.now():
+                    raise ValueError
+
+            except ValueError:
+                flash(
+                    "Please select a valid future date and time.",
+                    "error",
+                )
+
+                return render_template(
+                    "schedule_request.html",
+                    session_request=session_request,
+                    service=service,
+                    requester=requester,
+                    original_proposed_times=original_proposed_times,
+                ), 400
+
+            if (
+                meeting_link
+                and not meeting_link.startswith(
+                    ("https://", "http://")
+                )
+            ):
+                flash(
+                    "Meeting links must begin with http:// or https://.",
+                    "error",
+                )
+
+                return render_template(
+                    "schedule_request.html",
+                    session_request=session_request,
+                    service=service,
+                    requester=requester,
+                    original_proposed_times=original_proposed_times,
+                ), 400
+
+            previously_accepted = (
+                session_request.status == "accepted"
+            )
+
+            confirmed_details = (
+                f"{original_proposed_times}"
+                f"{confirmation_marker}"
+                f"Date: {confirmed_date}\n"
+                f"Time: {confirmed_time}"
+            )
+
+            session_request.proposed_times = confirmed_details
+            session_request.meeting_link = meeting_link
+            session_request.status = "accepted"
+
+            audit_action = (
+                "session_schedule_updated"
+                if previously_accepted
+                else "session_request_accepted_and_scheduled"
+            )
+
+            log_audit_event(
+                current_user.id,
+                audit_action,
+                "session_request",
+                session_request.id,
+            )
+
+            db.session.commit()
+
+            if requester is not None:
+                notification_template = (
+                    "schedule_updated"
+                    if previously_accepted
+                    else "request_accepted"
+                )
+
+                send_notification(
+                    requester.email,
+                    notification_template,
+                    name=requester.name,
+                    service_title=service.title,
+                )
+
+            flash(
+                "The session request was accepted and scheduled.",
+                "success",
+            )
+
+            return redirect(url_for("professional_requests"))
+
+        return render_template(
+            "schedule_request.html",
+            session_request=session_request,
+            service=service,
+            requester=requester,
+            original_proposed_times=original_proposed_times,
+        )
+
     @app.route("/api/session-requests/<int:session_request_id>/accept", methods=["POST"])
     @login_required
     def api_accept_session_request(session_request_id):
