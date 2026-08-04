@@ -13,6 +13,11 @@ import os
 import smtplib
 from email.mime.text import MIMEText
 
+from dotenv import load_dotenv
+
+
+load_dotenv()
+
 
 SMTP_HOST = os.environ.get("SMTP_HOST", "localhost")
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
