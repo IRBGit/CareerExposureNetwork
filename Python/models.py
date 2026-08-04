@@ -72,6 +72,7 @@ class ServiceOffering(db.Model):
     professional_id = db.Column(db.Integer, db.ForeignKey("professional_profiles.id"), nullable=False, index=True)
     title = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text, default="", nullable=False)
+    availability_notes = db.Column(db.Text, default="", nullable=False)
     category = db.Column(db.String(120), nullable=False)
     mode = db.Column(db.String(50), nullable=False)
     duration_minutes = db.Column(db.Integer, nullable=False)

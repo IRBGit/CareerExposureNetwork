@@ -1,3 +1,4 @@
+import os
 from datetime import datetime
 from functools import wraps
 
@@ -5,6 +6,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
+from sqlalchemy import or_
 
 from Python.db_manager import init_extensions
 from Python.extensions import db, login_manager
@@ -23,11 +25,25 @@ from Python.verification import get_verification_provider
 
 password_hasher = PasswordHasher()
 
-VALID_ROLES = {"professional", "organization", "parent"}
+VALID_ROLES = {"professional", "organization", "parent", "admin"}
 
 DEMO_SERVICE_SLUG_TO_TITLE = {
     "career_qa": "Virtual Career Q&A",
     "mock_interview": "Mock Interview",
+}
+
+SERVICE_TYPE_SEARCH_TERMS = {
+    "guest_lecture": ["guest lecture", "lecture"],
+    "career_qa": ["career q&a", "career qa", "q&a"],
+    "mock_interview": ["mock interview", "interview"],
+    "day_in_life": ["day in the life", "day-in-the-life", "day in life"],
+}
+
+AUDIENCE_SEARCH_TERMS = {
+    "elementary": ["elementary"],
+    "middle": ["middle"],
+    "high": ["high school", "high"],
+    "college": ["college", "university"],
 }
 
 
@@ -75,6 +91,104 @@ def get_int(data, key):
         return None
 
 
+def build_service_search_query(filters):
+    query = (
+        db.session.query(ServiceOffering, ProfessionalProfile, User)
+        .join(ProfessionalProfile, ServiceOffering.professional_id == ProfessionalProfile.id)
+        .join(User, ProfessionalProfile.user_id == User.id)
+        .filter(ServiceOffering.active.is_(True))
+        .filter(User.verification_status == "verified")
+        .filter(User.active_state == "active")
+    )
+
+    category = filters.get("category", "").strip()
+    location = filters.get("location", "").strip()
+    mode = (filters.get("mode") or filters.get("delivery_mode") or "").strip()
+    price_type = filters.get("price_type", "").strip()
+    alma_mater = filters.get("alma_mater", "").strip()
+    service_type = filters.get("service_type", "").strip()
+    audience = (filters.get("audience") or filters.get("audience_age") or "").strip()
+
+    if category:
+        query = query.filter(ServiceOffering.category.ilike(f"%{category}%"))
+    if location:
+        query = query.filter(ProfessionalProfile.location.ilike(f"%{location}%"))
+    if mode:
+        query = query.filter(ServiceOffering.mode.ilike(f"%{mode}%"))
+    if price_type:
+        query = query.filter(ServiceOffering.price_type.ilike(f"%{price_type}%"))
+    if alma_mater:
+        query = query.filter(ProfessionalProfile.alma_mater.ilike(f"%{alma_mater}%"))
+    if service_type:
+        terms = SERVICE_TYPE_SEARCH_TERMS.get(service_type, [service_type.replace("_", " ")])
+        query = query.filter(or_(*[ServiceOffering.title.ilike(f"%{term}%") for term in terms]))
+    if audience:
+        terms = AUDIENCE_SEARCH_TERMS.get(audience, [audience])
+        query = query.filter(or_(*[ProfessionalProfile.preferred_audience.ilike(f"%{term}%") for term in terms]))
+
+    return query
+
+
+def service_result_payload(service, professional, user):
+    return {
+        "service_id": service.id,
+        "title": service.title,
+        "description": service.description,
+        "availability_notes": service.availability_notes,
+        "category": service.category,
+        "mode": service.mode,
+        "duration_minutes": service.duration_minutes,
+        "price_type": service.price_type,
+        "professional_name": user.name,
+        "professional_location": professional.location,
+        "alma_mater": professional.alma_mater,
+        "employer_or_affiliation": professional.employer_or_affiliation,
+        "preferred_audience": professional.preferred_audience,
+    }
+
+
+def service_options_for_request_form():
+    return (
+        db.session.query(ServiceOffering, ProfessionalProfile, User)
+        .join(ProfessionalProfile, ServiceOffering.professional_id == ProfessionalProfile.id)
+        .join(User, ProfessionalProfile.user_id == User.id)
+        .filter(ServiceOffering.active.is_(True))
+        .filter(User.verification_status == "verified")
+        .filter(User.active_state == "active")
+        .order_by(ServiceOffering.title.asc())
+        .all()
+    )
+
+
+def create_service_listing(professional_profile, data):
+    title = (data.get("title") or "").strip()
+    category = (data.get("category") or "").strip()
+    mode = (data.get("mode") or "").strip()
+    try:
+        duration_minutes = int(data.get("duration_minutes"))
+    except (TypeError, ValueError):
+        duration_minutes = None
+
+    if not title or not category or not mode or not duration_minutes:
+        return None, "title, category, mode, and duration_minutes are required."
+
+    service = ServiceOffering(
+        professional_id=professional_profile.id,
+        title=title,
+        description=(data.get("description") or "").strip(),
+        availability_notes=(data.get("availability_notes") or "").strip(),
+        category=category,
+        mode=mode,
+        duration_minutes=duration_minutes,
+        price_type=(data.get("price_type") or "free").strip(),
+        price_amount=data.get("price_amount") or None,
+        prerequisites=(data.get("prerequisites") or "").strip(),
+    )
+    db.session.add(service)
+    db.session.flush()
+    return service, None
+
+
 def admin_required(view):
     """Restrict a route to logged-in users with the 'admin' role.
 
@@ -107,6 +221,7 @@ def register_routes(app):
             password = request.form.get("password", "")
             role = request.form.get("role", "")
             id_document = request.files.get("id_document")
+            admin_code = request.form.get("admin_code", "").strip()
 
             if not name or not email or not password or role not in VALID_ROLES:
                 flash("Please fill out all required fields.", "error")
@@ -115,6 +230,12 @@ def register_routes(app):
             if User.query.filter_by(email=email).first():
                 flash("An account with that email already exists.", "error")
                 return render_template("register.html"), 400
+
+            if role == "admin":
+                expected_admin_code = os.environ.get("ADMIN_REGISTRATION_CODE", "").strip()
+                if not expected_admin_code or admin_code != expected_admin_code:
+                    flash("Admin registration code is invalid.", "error")
+                    return render_template("register.html"), 403
 
             user = User(
                 name=name,
@@ -127,7 +248,7 @@ def register_routes(app):
 
             if role == "professional":
                 db.session.add(ProfessionalProfile(user_id=user.id, career_field=""))
-            else:  # "organization" or "parent"
+            elif role in ("organization", "parent"):
                 db.session.add(
                     OrganizationProfile(
                         user_id=user.id,
@@ -135,21 +256,24 @@ def register_routes(app):
                         account_type=role,
                     )
                 )
-             
-            provider = get_verification_provider()
-            result = provider.submit(
-                user_id=user.id,
-                document_uploaded=bool(id_document and id_document.filename),
-            )
-            db.session.add(
-                VerificationRecord(
+
+            if role != "admin":
+                provider = get_verification_provider()
+                result = provider.submit(
                     user_id=user.id,
-                    provider_name=provider.__class__.__name__,
-                    reference_token=result.reference_token,
-                    status=result.status,
-                    notes=result.notes,
+                    document_uploaded=bool(id_document and id_document.filename),
                 )
-            )
+                db.session.add(
+                    VerificationRecord(
+                        user_id=user.id,
+                        provider_name=provider.__class__.__name__,
+                        reference_token=result.reference_token,
+                        status=result.status,
+                        notes=result.notes,
+                    )
+                )
+            else:
+                user.verification_status = "verified"
 
             log_audit_event(user.id, "user_registered", "user", user.id)
             db.session.commit()
@@ -200,11 +324,98 @@ def register_routes(app):
     @app.route("/profile")
     @login_required
     def profile():
-        return render_template("profile.html")
+        if current_user.role == "admin":
+            return redirect(url_for("admin_dashboard"))
+
+        professional_profile = None
+        organization_profile = None
+        services = []
+        incoming_requests = []
+        submitted_requests = []
+
+        if current_user.role == "professional":
+            professional_profile = ProfessionalProfile.query.filter_by(user_id=current_user.id).first()
+            if professional_profile is not None:
+                services = (
+                    ServiceOffering.query.filter_by(professional_id=professional_profile.id)
+                    .order_by(ServiceOffering.created_at.desc())
+                    .all()
+                )
+                incoming_requests = (
+                    SessionRequest.query.join(ServiceOffering)
+                    .filter(ServiceOffering.professional_id == professional_profile.id)
+                    .order_by(SessionRequest.created_at.desc())
+                    .all()
+                )
+        else:
+            organization_profile = OrganizationProfile.query.filter_by(user_id=current_user.id).first()
+            submitted_requests = (
+                SessionRequest.query.filter_by(requester_id=current_user.id)
+                .order_by(SessionRequest.created_at.desc())
+                .all()
+            )
+
+        return render_template(
+            "profile.html",
+            professional_profile=professional_profile,
+            organization_profile=organization_profile,
+            services=services,
+            incoming_requests=incoming_requests,
+            submitted_requests=submitted_requests,
+        )
+
+    @app.route("/profile/update", methods=["POST"])
+    @login_required
+    def update_profile():
+        current_user.location = request.form.get("location", "").strip()
+        current_user.organization_affiliation = request.form.get("organization_affiliation", "").strip()
+
+        if current_user.role == "professional":
+            professional_profile = ProfessionalProfile.query.filter_by(user_id=current_user.id).first()
+            if professional_profile is None:
+                flash("Professional profile not found.", "error")
+                return redirect(url_for("profile"))
+
+            professional_profile.career_field = request.form.get("career_field", "").strip()
+            professional_profile.employer_or_affiliation = request.form.get("employer_or_affiliation", "").strip()
+            professional_profile.alma_mater = request.form.get("alma_mater", "").strip()
+            professional_profile.preferred_audience = request.form.get("preferred_audience", "").strip()
+            professional_profile.service_conditions = request.form.get("service_conditions", "").strip()
+            professional_profile.bio = request.form.get("bio", "").strip()
+        elif current_user.role in ("organization", "parent"):
+            organization_profile = OrganizationProfile.query.filter_by(user_id=current_user.id).first()
+            if organization_profile is None:
+                flash("Organization profile not found.", "error")
+                return redirect(url_for("profile"))
+
+            organization_profile.organization_name = request.form.get("organization_name", "").strip() or organization_profile.organization_name
+            organization_profile.account_type = current_user.role
+            organization_profile.location = request.form.get("organization_location", "").strip()
+            organization_profile.student_age_range = request.form.get("student_age_range", "").strip()
+            organization_profile.contact_person = request.form.get("contact_person", "").strip()
+
+        db.session.commit()
+        flash("Profile updated.", "success")
+        return redirect(url_for("profile"))
 
     @app.route("/search")
     def search():
-        return render_template("search.html")
+        filters = {
+            "category": request.args.get("category", ""),
+            "location": request.args.get("location", ""),
+            "mode": request.args.get("mode", request.args.get("delivery_mode", "")),
+            "price_type": request.args.get("price_type", ""),
+            "alma_mater": request.args.get("alma_mater", ""),
+            "service_type": request.args.get("service_type", ""),
+            "audience": request.args.get("audience", request.args.get("audience_age", "")),
+        }
+
+        results = [
+            service_result_payload(service, professional, user)
+            for service, professional, user in build_service_search_query(filters).all()
+        ]
+
+        return render_template("search.html", filters=filters, results=results)
 
     @app.route("/request-session", methods=["GET", "POST"])
     @login_required
@@ -219,27 +430,39 @@ def register_routes(app):
                 flash("Your account must be verified before requesting a session.", "error")
                 return render_template("request_session.html"), 403
 
-            service_slug = request.form.get("service", "")
-            service_title = DEMO_SERVICE_SLUG_TO_TITLE.get(service_slug)
-            service = (
-                ServiceOffering.query.filter_by(title=service_title).first()
-                if service_title
-                else None
-            )
+            service_id = get_int(request.form, "service_id")
+            service = db.session.get(ServiceOffering, service_id) if service_id else None
+
+            if service is None:
+                service_slug = request.form.get("service", "")
+                service_title = DEMO_SERVICE_SLUG_TO_TITLE.get(service_slug)
+                service = (
+                    ServiceOffering.query.filter_by(title=service_title).first()
+                    if service_title
+                    else None
+                )
 
             if service is None:
                 flash("Selected service is not available right now.", "error")
                 return render_template("request_session.html"), 400
 
-            proposed_date = request.form.get("proposed_date", "")
-            proposed_time = request.form.get("proposed_time", "")
-            audience_description = request.form.get("audience_description", "")
-            student_count = request.form.get("student_count", type=int)
-            message = request.form.get("message", "")
+            owner = (
+                User.query.join(ProfessionalProfile, ProfessionalProfile.user_id == User.id)
+                .filter(ProfessionalProfile.id == service.professional_id)
+                .first()
+            )
 
+            proposed_date = request.form.get("proposed_date", "").strip()
+            proposed_time = request.form.get("proposed_time", "").strip()
+            audience_description = request.form.get("audience_description", "").strip()
+            student_count = get_int(request.form, "student_count")
+            meeting_link = request.form.get("meeting_link", "").strip()
+            message = request.form.get("message", "").strip()
             combined_description = audience_description
             if message:
-                combined_description = f"{audience_description}\n\nMessage: {message}"
+                combined_description = (
+                    f"{audience_description}\n\n{message}" if audience_description else message
+                )
 
             session_request = SessionRequest(
                 requester_id=current_user.id,
@@ -247,6 +470,7 @@ def register_routes(app):
                 proposed_times=f"{proposed_date} {proposed_time}".strip(),
                 audience_description=combined_description,
                 student_count=student_count,
+                meeting_link=meeting_link,
                 status="pending",
             )
             db.session.add(session_request)
@@ -258,11 +482,17 @@ def register_routes(app):
                 "session_request",
                 session_request.id,
             )
+            if owner is not None:
+                send_notification(owner.email, "new_request", name=owner.name, service_title=service.title)
             db.session.commit()
 
             return render_template("request_confirmation.html")
 
-        return render_template("request_session.html")
+        return render_template(
+            "request_session.html",
+            available_services=service_options_for_request_form(),
+            selected_service_id=get_int(request.args, "service_id"),
+        )
 
 
 def register_service_and_session_routes(app):
@@ -288,30 +518,9 @@ def register_service_and_session_routes(app):
                 return jsonify({"error": "No professional profile found for this account."}), 400
 
             data = request.get_json(silent=True) or request.form
-            title = (data.get("title") or "").strip()
-            category = (data.get("category") or "").strip()
-            mode = (data.get("mode") or "").strip()
-            try:
-                duration_minutes = int(data.get("duration_minutes"))
-            except (TypeError, ValueError):
-                duration_minutes = None
-
-            if not title or not category or not mode or not duration_minutes:
-                return jsonify({"error": "title, category, mode, and duration_minutes are required."}), 400
-
-            service = ServiceOffering(
-                professional_id=professional_profile.id,
-                title=title,
-                description=(data.get("description") or "").strip(),
-                category=category,
-                mode=mode,
-                duration_minutes=duration_minutes,
-                price_type=(data.get("price_type") or "free").strip(),
-                price_amount=data.get("price_amount") or None,
-                prerequisites=(data.get("prerequisites") or "").strip(),
-            )
-            db.session.add(service)
-            db.session.flush()
+            service, error_message = create_service_listing(professional_profile, data)
+            if service is None:
+                return jsonify({"error": error_message}), 400
 
             log_audit_event(current_user.id, "service_created", "service_offering", service.id)
             db.session.commit()
@@ -334,12 +543,39 @@ def register_service_and_session_routes(app):
                         "mode": s.mode,
                         "duration_minutes": s.duration_minutes,
                         "price_type": s.price_type,
+                        "availability_notes": s.availability_notes,
                         "active": s.active,
                     }
                     for s in services
                 ]
             }
         )
+
+    @app.route("/services/new", methods=["POST"])
+    @login_required
+    def create_service_listing_route():
+        if current_user.role != "professional":
+            flash("Only professional accounts can create service listings.", "error")
+            return redirect(url_for("profile"))
+
+        if not is_user_verified(current_user):
+            flash("Your account must be verified before offering services.", "error")
+            return redirect(url_for("profile"))
+
+        professional_profile = ProfessionalProfile.query.filter_by(user_id=current_user.id).first()
+        if professional_profile is None:
+            flash("No professional profile found for this account.", "error")
+            return redirect(url_for("profile"))
+
+        service, error_message = create_service_listing(professional_profile, request.form)
+        if service is None:
+            flash(error_message, "error")
+            return redirect(url_for("profile"))
+
+        log_audit_event(current_user.id, "service_created", "service_offering", service.id)
+        db.session.commit()
+        flash("Service listing created.", "success")
+        return redirect(url_for("profile"))
 
     @app.route("/api/services/<int:service_id>/deactivate", methods=["POST"])
     @login_required
@@ -401,6 +637,11 @@ def register_service_and_session_routes(app):
         ):
             return jsonify({"error": "You do not have permission to update this request."}), 403
 
+        data = request.get_json(silent=True) or request.form
+        meeting_link = (data.get("meeting_link") or "").strip()
+        if meeting_link:
+            session_request.meeting_link = meeting_link
+
         session_request.status = new_status
         log_audit_event(current_user.id, action_name, "session_request", session_request.id)
         db.session.commit()
@@ -437,53 +678,12 @@ def register_search_routes(app):
 
     @app.route("/api/search", methods=["GET"])
     def api_search():
-        category = request.args.get("category", "").strip()
-        location = request.args.get("location", "").strip()
-        mode = request.args.get("mode", "").strip()
-        price_type = request.args.get("price_type", "").strip()
-        alma_mater = request.args.get("alma_mater", "").strip()
-        audience = request.args.get("audience", "").strip()
-
-        query = (
-            db.session.query(ServiceOffering, ProfessionalProfile, User)
-            .join(ProfessionalProfile, ServiceOffering.professional_id == ProfessionalProfile.id)
-            .join(User, ProfessionalProfile.user_id == User.id)
-            .filter(ServiceOffering.active.is_(True))
-            .filter(User.verification_status == "verified")
-            .filter(User.active_state == "active")
-        )
-
-        if category:
-            query = query.filter(ServiceOffering.category.ilike(f"%{category}%"))
-        if mode:
-            query = query.filter(ServiceOffering.mode.ilike(f"%{mode}%"))
-        if price_type:
-            query = query.filter(ServiceOffering.price_type.ilike(f"%{price_type}%"))
-        if location:
-            query = query.filter(ProfessionalProfile.location.ilike(f"%{location}%"))
-        if alma_mater:
-            query = query.filter(ProfessionalProfile.alma_mater.ilike(f"%{alma_mater}%"))
-        if audience:
-            query = query.filter(ProfessionalProfile.preferred_audience.ilike(f"%{audience}%"))
-
-        results = query.all()
+        results = build_service_search_query(request.args).all()
 
         return jsonify(
             {
                 "results": [
-                    {
-                        "service_id": service.id,
-                        "title": service.title,
-                        "description": service.description,
-                        "category": service.category,
-                        "mode": service.mode,
-                        "duration_minutes": service.duration_minutes,
-                        "price_type": service.price_type,
-                        "professional_name": user.name,
-                        "professional_location": professional.location,
-                        "alma_mater": professional.alma_mater,
-                        "employer_or_affiliation": professional.employer_or_affiliation,
-                    }
+                    service_result_payload(service, professional, user)
                     for service, professional, user in results
                 ]
             }
@@ -687,6 +887,33 @@ def register_admin_routes(app):
 
         return jsonify({"id": report.id, "status": report.status})
 
+    @app.route("/admin", methods=["GET"])
+    @login_required
+    @admin_required
+    def admin_dashboard():
+        users = User.query.order_by(User.created_at.desc()).all()
+        verifications = VerificationRecord.query.order_by(VerificationRecord.created_at.desc()).all()
+        reports = Report.query.order_by(Report.created_at.desc()).all()
+        services = ServiceOffering.query.order_by(ServiceOffering.created_at.desc()).all()
+        audit_logs = AuditLog.query.order_by(AuditLog.timestamp.desc()).limit(50).all()
+        return jsonify(
+            {
+                "users": len(users),
+                "verifications": len(verifications),
+                "reports": len(reports),
+                "services": len(services),
+                "audit_logs": [
+                    {
+                        "action": entry.action,
+                        "target_type": entry.target_type,
+                        "target_id": entry.target_id,
+                        "timestamp": entry.timestamp.isoformat() if entry.timestamp else None,
+                    }
+                    for entry in audit_logs
+                ],
+            }
+        )
+
 
 def register_cli_commands(app):
     @app.cli.command("init-db")
@@ -747,5 +974,5 @@ def register_cli_commands(app):
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "5000")), debug=os.environ.get("FLASK_DEBUG", "0") == "1")
     
