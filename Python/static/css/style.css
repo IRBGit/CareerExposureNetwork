@@ -245,6 +245,11 @@ form {
     text-align: left;
 }
 
+.setup-message,
+.flash-message {
+    text-align: center;
+}
+
 .profile-container > h1 {
     text-align: center;
 }
