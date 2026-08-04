@@ -1214,12 +1214,19 @@ def register_routes(app):
 
             db.session.commit()
 
-            return render_template(
-                "request_confirmation.html",
-                session_request=session_request,
-                service=service,
-                professional_user=professional_user,
+            send_notification(
+                professional_user.email,
+                "new_request",
+                name=professional_user.name,
+                service_title=service.title,
             )
+
+            flash(
+                "Your session request was submitted successfully.",
+                "success",
+            )
+
+            return redirect(url_for("my_requests"))
 
         return render_template(
             "request_session.html",
@@ -1236,6 +1243,450 @@ def register_service_and_session_routes(app):
     that's frontend work for later. These routes work today via curl/Postman
     (or a fetch() call once a page exists) without needing any HTML.
     """
+
+    def _read_service_form():
+        title = request.form.get("title", "").strip()
+        description = request.form.get("description", "").strip()
+        category = request.form.get("category", "").strip()
+        mode = request.form.get("mode", "").strip()
+        duration_text = request.form.get("duration_minutes", "").strip()
+        price_type = request.form.get("price_type", "free").strip()
+        price_text = request.form.get("price_amount", "").strip()
+        prerequisites = request.form.get("prerequisites", "").strip()
+
+        valid_categories = {
+            "technology",
+            "healthcare",
+            "business",
+            "engineering",
+            "education",
+            "other",
+        }
+
+        valid_modes = {
+            "virtual",
+            "in_person",
+            "hybrid",
+        }
+
+        if (
+            not title
+            or not category
+            or not mode
+            or not duration_text
+        ):
+            return None, "Please complete all required service fields."
+
+        if category not in valid_categories:
+            return None, "Please select a valid career category."
+
+        if mode not in valid_modes:
+            return None, "Please select a valid delivery mode."
+
+        if price_type not in {"free", "paid"}:
+            return None, "Please select a valid price type."
+
+        try:
+            duration_minutes = int(duration_text)
+
+            if duration_minutes <= 0:
+                raise ValueError
+        except ValueError:
+            return None, "Duration must be a positive whole number."
+
+        price_amount = None
+
+        if price_type == "paid":
+            try:
+                price_amount = float(price_text)
+
+                if price_amount < 0:
+                    raise ValueError
+            except ValueError:
+                return None, "Enter a valid price for a paid service."
+
+        return {
+            "title": title,
+            "description": description,
+            "category": category,
+            "mode": mode,
+            "duration_minutes": duration_minutes,
+            "price_type": price_type,
+            "price_amount": price_amount,
+            "prerequisites": prerequisites,
+        }, None
+
+
+    @app.route("/professional/services")
+    @login_required
+    def professional_services():
+        if current_user.role != "professional":
+            flash(
+                "Only professional accounts can manage services.",
+                "error",
+            )
+            return redirect(url_for("profile"))
+
+        professional = ProfessionalProfile.query.filter_by(
+            user_id=current_user.id
+        ).first()
+
+        if professional is None:
+            flash(
+                "Complete your professional profile first.",
+                "error",
+            )
+            return redirect(url_for("professional_setup"))
+
+        services = (
+            ServiceOffering.query
+            .filter_by(professional_id=professional.id)
+            .order_by(ServiceOffering.created_at.desc())
+            .all()
+        )
+
+        admin_hidden_service_ids = set()
+
+        for service in services:
+            latest_admin_action = (
+                AuditLog.query
+                .filter(
+                    AuditLog.target_type == "service_offering",
+                    AuditLog.target_id == service.id,
+                    AuditLog.action.in_([
+                        "service_hidden_by_admin",
+                        "service_restored_by_admin",
+                    ]),
+                )
+                .order_by(AuditLog.timestamp.desc())
+                .first()
+            )
+
+            if (
+                latest_admin_action is not None
+                and latest_admin_action.action
+                == "service_hidden_by_admin"
+            ):
+                admin_hidden_service_ids.add(service.id)
+
+        return render_template(
+            "professional_services.html",
+            services=services,
+            admin_hidden_service_ids=admin_hidden_service_ids,
+        )
+
+
+    @app.route(
+        "/professional/services/new",
+        methods=["GET", "POST"],
+    )
+    @login_required
+    def create_professional_service():
+        if current_user.role != "professional":
+            flash(
+                "Only professional accounts can create services.",
+                "error",
+            )
+            return redirect(url_for("profile"))
+
+        if not is_user_verified(current_user):
+            flash(
+                "Your account must be verified before creating services.",
+                "error",
+            )
+            return redirect(url_for("profile"))
+
+        professional = ProfessionalProfile.query.filter_by(
+            user_id=current_user.id
+        ).first()
+
+        if professional is None:
+            flash(
+                "Complete your professional profile first.",
+                "error",
+            )
+            return redirect(url_for("professional_setup"))
+
+        if request.method == "POST":
+            service_data, error = _read_service_form()
+
+            if error:
+                flash(error, "error")
+
+                return render_template(
+                    "service_form.html",
+                    service=None,
+                    page_title="Create Service",
+                    submit_label="Create Service",
+                ), 400
+
+            service = ServiceOffering(
+                professional_id=professional.id,
+                active=True,
+                **service_data,
+            )
+
+            db.session.add(service)
+            db.session.flush()
+
+            log_audit_event(
+                current_user.id,
+                "service_created",
+                "service_offering",
+                service.id,
+            )
+
+            db.session.commit()
+
+            flash(
+                "Your new service was created successfully.",
+                "success",
+            )
+
+            return redirect(url_for("professional_services"))
+
+        return render_template(
+            "service_form.html",
+            service=None,
+            page_title="Create Service",
+            submit_label="Create Service",
+        )
+
+
+    @app.route(
+        "/professional/services/<int:service_id>/edit",
+        methods=["GET", "POST"],
+    )
+    @login_required
+    def edit_professional_service(service_id):
+        if current_user.role != "professional":
+            flash(
+                "Only professional accounts can edit services.",
+                "error",
+            )
+            return redirect(url_for("profile"))
+
+        professional = ProfessionalProfile.query.filter_by(
+            user_id=current_user.id
+        ).first()
+
+        service = db.session.get(ServiceOffering, service_id)
+
+        if (
+            professional is None
+            or service is None
+            or service.professional_id != professional.id
+        ):
+            flash(
+                "That service was not found or does not belong to you.",
+                "error",
+            )
+            return redirect(url_for("professional_services"))
+
+        if request.method == "POST":
+            service_data, error = _read_service_form()
+
+            if error:
+                flash(error, "error")
+
+                return render_template(
+                    "service_form.html",
+                    service=service,
+                    page_title="Edit Service",
+                    submit_label="Save Changes",
+                ), 400
+
+            service.title = service_data["title"]
+            service.description = service_data["description"]
+            service.category = service_data["category"]
+            service.mode = service_data["mode"]
+            service.duration_minutes = service_data["duration_minutes"]
+            service.price_type = service_data["price_type"]
+            service.price_amount = service_data["price_amount"]
+            service.prerequisites = service_data["prerequisites"]
+
+            log_audit_event(
+                current_user.id,
+                "service_updated",
+                "service_offering",
+                service.id,
+            )
+
+            db.session.commit()
+
+            flash(
+                "Your service was updated successfully.",
+                "success",
+            )
+
+            return redirect(url_for("professional_services"))
+
+        return render_template(
+            "service_form.html",
+            service=service,
+            page_title="Edit Service",
+            submit_label="Save Changes",
+        )
+
+
+    @app.route(
+        "/professional/services/<int:service_id>/toggle",
+        methods=["POST"],
+    )
+    @login_required
+    def toggle_professional_service(service_id):
+        if current_user.role != "professional":
+            flash(
+                "Only professional accounts can manage services.",
+                "error",
+            )
+            return redirect(url_for("profile"))
+
+        professional = ProfessionalProfile.query.filter_by(
+            user_id=current_user.id
+        ).first()
+
+        service = db.session.get(ServiceOffering, service_id)
+
+        if (
+            professional is None
+            or service is None
+            or service.professional_id != professional.id
+        ):
+            flash(
+                "That service was not found or does not belong to you.",
+                "error",
+            )
+            return redirect(url_for("professional_services"))
+
+        if service.active:
+            service.active = False
+            action = "service_deactivated"
+
+            flash(
+                "The service has been deactivated.",
+                "success",
+            )
+
+        else:
+            latest_admin_action = (
+                AuditLog.query
+                .filter(
+                    AuditLog.target_type == "service_offering",
+                    AuditLog.target_id == service.id,
+                    AuditLog.action.in_([
+                        "service_hidden_by_admin",
+                        "service_restored_by_admin",
+                    ]),
+                )
+                .order_by(AuditLog.timestamp.desc())
+                .first()
+            )
+
+            if (
+                latest_admin_action is not None
+                and latest_admin_action.action
+                == "service_hidden_by_admin"
+            ):
+                flash(
+                    "This service was hidden by an administrator "
+                    "and cannot be reactivated from this page.",
+                    "error",
+                )
+                return redirect(url_for("professional_services"))
+
+            service.active = True
+            action = "service_reactivated"
+
+            flash(
+                "The service has been reactivated.",
+                "success",
+            )
+
+        log_audit_event(
+            current_user.id,
+            action,
+            "service_offering",
+            service.id,
+        )
+
+        db.session.commit()
+
+        return redirect(url_for("professional_services"))
+
+    def _read_service_form():
+        title = request.form.get("title", "").strip()
+        description = request.form.get("description", "").strip()
+        category = request.form.get("category", "").strip()
+        mode = request.form.get("mode", "").strip()
+        duration_text = request.form.get("duration_minutes", "").strip()
+        price_type = request.form.get("price_type", "free").strip()
+        price_text = request.form.get("price_amount", "").strip()
+        prerequisites = request.form.get("prerequisites", "").strip()
+
+        valid_categories = {
+            "technology",
+            "healthcare",
+            "business",
+            "engineering",
+            "education",
+            "other",
+        }
+
+        valid_modes = {
+            "virtual",
+            "in_person",
+            "hybrid",
+        }
+
+        if (
+            not title
+            or not category
+            or not mode
+            or not duration_text
+        ):
+            return None, "Please complete all required service fields."
+
+        if category not in valid_categories:
+            return None, "Please select a valid career category."
+
+        if mode not in valid_modes:
+            return None, "Please select a valid delivery mode."
+
+        if price_type not in {"free", "paid"}:
+            return None, "Please select a valid price type."
+
+        try:
+            duration_minutes = int(duration_text)
+
+            if duration_minutes <= 0:
+                raise ValueError
+        except ValueError:
+            return None, "Duration must be a positive whole number."
+
+        price_amount = None
+
+        if price_type == "paid":
+            try:
+                price_amount = float(price_text)
+
+                if price_amount < 0:
+                    raise ValueError
+            except ValueError:
+                return None, "Enter a valid price for a paid service."
+
+        return {
+            "title": title,
+            "description": description,
+            "category": category,
+            "mode": mode,
+            "duration_minutes": duration_minutes,
+            "price_type": price_type,
+            "price_amount": price_amount,
+            "prerequisites": prerequisites,
+        }, None
+
+    
 
     @app.route("/api/services", methods=["GET", "POST"])
     @login_required
@@ -1385,12 +1836,198 @@ def register_service_and_session_routes(app):
             template_name = {
                 "accepted": "request_accepted",
                 "declined": "request_declined",
-                "changes_requested": "schedule_updated",
+                "changes_requested": "request_changes_requested",
             }.get(new_status)
             if template_name:
                 send_notification(requester.email, template_name, name=requester.name, service_title=service.title)
 
         return jsonify({"id": session_request.id, "status": session_request.status})
+
+    @app.route(
+        "/professional/requests/<int:session_request_id>/schedule",
+        methods=["GET", "POST"],
+    )
+    @login_required
+    def schedule_session_request(session_request_id):
+        if current_user.role != "professional":
+            flash(
+                "Only professional accounts can schedule sessions.",
+                "error",
+            )
+            return redirect(url_for("profile"))
+
+        session_request = db.session.get(
+            SessionRequest,
+            session_request_id,
+        )
+
+        if session_request is None:
+            flash("Session request not found.", "error")
+            return redirect(url_for("professional_requests"))
+
+        service = db.session.get(
+            ServiceOffering,
+            session_request.service_id,
+        )
+
+        professional_profile = ProfessionalProfile.query.filter_by(
+            user_id=current_user.id
+        ).first()
+
+        if (
+            service is None
+            or professional_profile is None
+            or service.professional_id != professional_profile.id
+        ):
+            flash(
+                "You do not have permission to schedule this request.",
+                "error",
+            )
+            return redirect(url_for("professional_requests"))
+
+        requester = db.session.get(
+            User,
+            session_request.requester_id,
+        )
+
+        confirmation_marker = "\n\n--- Confirmed Session ---\n"
+
+        original_proposed_times = (
+            session_request.proposed_times
+            .split(confirmation_marker, 1)[0]
+            .strip()
+        )
+
+        if request.method == "POST":
+            confirmed_date = request.form.get(
+                "confirmed_date",
+                "",
+            ).strip()
+
+            confirmed_time = request.form.get(
+                "confirmed_time",
+                "",
+            ).strip()
+
+            meeting_link = request.form.get(
+                "meeting_link",
+                "",
+            ).strip()
+
+            if not confirmed_date or not confirmed_time:
+                flash(
+                    "Please enter a confirmed date and time.",
+                    "error",
+                )
+
+                return render_template(
+                    "schedule_request.html",
+                    session_request=session_request,
+                    service=service,
+                    requester=requester,
+                    original_proposed_times=original_proposed_times,
+                ), 400
+
+            try:
+                confirmed_datetime = datetime.strptime(
+                    f"{confirmed_date} {confirmed_time}",
+                    "%Y-%m-%d %H:%M",
+                )
+
+                if confirmed_datetime < datetime.now():
+                    raise ValueError
+
+            except ValueError:
+                flash(
+                    "Please select a valid future date and time.",
+                    "error",
+                )
+
+                return render_template(
+                    "schedule_request.html",
+                    session_request=session_request,
+                    service=service,
+                    requester=requester,
+                    original_proposed_times=original_proposed_times,
+                ), 400
+
+            if (
+                meeting_link
+                and not meeting_link.startswith(
+                    ("https://", "http://")
+                )
+            ):
+                flash(
+                    "Meeting links must begin with http:// or https://.",
+                    "error",
+                )
+
+                return render_template(
+                    "schedule_request.html",
+                    session_request=session_request,
+                    service=service,
+                    requester=requester,
+                    original_proposed_times=original_proposed_times,
+                ), 400
+
+            previously_accepted = (
+                session_request.status == "accepted"
+            )
+
+            confirmed_details = (
+                f"{original_proposed_times}"
+                f"{confirmation_marker}"
+                f"Date: {confirmed_date}\n"
+                f"Time: {confirmed_time}"
+            )
+
+            session_request.proposed_times = confirmed_details
+            session_request.meeting_link = meeting_link
+            session_request.status = "accepted"
+
+            audit_action = (
+                "session_schedule_updated"
+                if previously_accepted
+                else "session_request_accepted_and_scheduled"
+            )
+
+            log_audit_event(
+                current_user.id,
+                audit_action,
+                "session_request",
+                session_request.id,
+            )
+
+            db.session.commit()
+
+            if requester is not None:
+                notification_template = (
+                    "schedule_updated"
+                    if previously_accepted
+                    else "request_accepted"
+                )
+
+                send_notification(
+                    requester.email,
+                    notification_template,
+                    name=requester.name,
+                    service_title=service.title,
+                )
+
+            flash(
+                "The session request was accepted and scheduled.",
+                "success",
+            )
+
+            return redirect(url_for("professional_requests"))
+
+        return render_template(
+            "schedule_request.html",
+            session_request=session_request,
+            service=service,
+            requester=requester,
+            original_proposed_times=original_proposed_times,
+        )
 
     @app.route("/api/session-requests/<int:session_request_id>/accept", methods=["POST"])
     @login_required
@@ -1425,6 +2062,164 @@ def register_search_routes(app):
 
 
 def register_report_routes(app):
+
+    @app.route(
+        "/report-user/<int:user_id>",
+        methods=["GET", "POST"]
+    )
+    @login_required
+    def report_user(user_id):
+        reported_user = db.session.get(User, user_id)
+
+        if reported_user is None:
+            flash("The user you are trying to report was not found.", "error")
+            return redirect(url_for("profile"))
+
+        if reported_user.id == current_user.id:
+            flash("You cannot report your own account.", "error")
+            return redirect(url_for("profile"))
+
+        session_request_id = request.args.get(
+            "session_request_id",
+            type=int
+        )
+
+        if request.method == "POST":
+            session_request_id = request.form.get(
+                "session_request_id",
+                type=int
+            )
+
+        if session_request_id is None:
+            flash(
+                "A related session request is required.",
+                "error"
+            )
+            return redirect(url_for("profile"))
+
+        session_request = db.session.get(
+            SessionRequest,
+            session_request_id
+        )
+
+        if session_request is None:
+            flash("The related session request was not found.", "error")
+            return redirect(url_for("profile"))
+
+        service = db.session.get(
+            ServiceOffering,
+            session_request.service_id
+        )
+
+        if service is None:
+            flash("The related service was not found.", "error")
+            return redirect(url_for("profile"))
+
+        professional_profile = db.session.get(
+            ProfessionalProfile,
+            service.professional_id
+        )
+
+        if professional_profile is None:
+            flash(
+                "The professional profile was not found.",
+                "error"
+            )
+            return redirect(url_for("profile"))
+
+        professional_user = db.session.get(
+            User,
+            professional_profile.user_id
+        )
+
+        requester_user = db.session.get(
+            User,
+            session_request.requester_id
+        )
+
+        requester_reporting_professional = (
+            requester_user is not None
+            and professional_user is not None
+            and current_user.id == requester_user.id
+            and reported_user.id == professional_user.id
+        )
+
+        professional_reporting_requester = (
+            requester_user is not None
+            and professional_user is not None
+            and current_user.id == professional_user.id
+            and reported_user.id == requester_user.id
+        )
+
+        if not (
+            requester_reporting_professional
+            or professional_reporting_requester
+        ):
+            flash(
+                "You do not have permission to file this report.",
+                "error"
+            )
+            return redirect(url_for("profile"))
+
+        return_endpoint = (
+            "professional_requests"
+            if current_user.role == "professional"
+            else "my_requests"
+        )
+
+        if request.method == "POST":
+            reason = request.form.get("reason", "").strip()
+
+            if len(reason) < 10:
+                flash(
+                    "Please provide at least 10 characters explaining the report.",
+                    "error"
+                )
+
+                return render_template(
+                    "report_user.html",
+                    reported_user=reported_user,
+                    session_request=session_request,
+                    service=service,
+                    reason=reason,
+                    return_endpoint=return_endpoint,
+                )
+
+            report = Report(
+                reporter_id=current_user.id,
+                reported_user_id=reported_user.id,
+                session_request_id=session_request.id,
+                reason=reason,
+                status="open",
+            )
+
+            db.session.add(report)
+            db.session.flush()
+
+            log_audit_event(
+                current_user.id,
+                "report_filed",
+                "report",
+                report.id,
+            )
+
+            db.session.commit()
+
+            flash(
+                "Your report was submitted for administrator review.",
+                "success"
+            )
+
+            return redirect(url_for(return_endpoint))
+
+        return render_template(
+            "report_user.html",
+            reported_user=reported_user,
+            session_request=session_request,
+            service=service,
+            reason="",
+            return_endpoint=return_endpoint,
+        )
 
     @app.route("/api/reports", methods=["GET", "POST"])
     @login_required

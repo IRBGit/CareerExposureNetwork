@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Report User</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+    {% include "_navbar.html" %}
+
+    <main class="request-container">
+
+        <h1>Report User</h1>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash-message {{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <section class="professional-card">
+
+            <h2>Report {{ reported_user.name }}</h2>
+
+            <p>
+                <strong>Related service:</strong>
+                {{ service.title }}
+            </p>
+
+            <p>
+                <strong>Related session request:</strong>
+                #{{ session_request.id }}
+            </p>
+
+            <p>
+                This report will be sent to a platform administrator
+                for review.
+            </p>
+
+            <form method="POST">
+
+                <input
+                    type="hidden"
+                    name="session_request_id"
+                    value="{{ session_request.id }}"
+                >
+
+                <label for="reason">
+                    Reason for report
+                </label>
+
+                <textarea
+                    id="reason"
+                    name="reason"
+                    rows="8"
+                    minlength="10"
+                    maxlength="2000"
+                    required
+                    placeholder="Describe what happened and why this account should be reviewed."
+                >{{ reason }}</textarea>
+
+                <div class="request-actions">
+
+                    <button type="submit">
+                        Submit Report
+                    </button>
+
+                    <a
+                        href="{{ url_for(return_endpoint) }}"
+                        class="button-link"
+                    >
+                        Cancel
+                    </a>
+
+                </div>
+
+            </form>
+
+        </section>
+
+    </main>
+
+</body>
+
+</html>

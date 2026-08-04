@@ -29,7 +29,10 @@
             <a href="{{ url_for('professional_requests') }}">
                 Incoming Requests
             </a>
-
+            
+            <a href="{{ url_for('professional_services') }}">
+                My Services
+            </a>
         {% elif current_user.role in ("parent", "organization") %}
 
             <a href="{{ url_for('requester_setup') }}">
