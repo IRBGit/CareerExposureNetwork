@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 
+{% include "_navbar.html" %}
+
 <body>
 
     <h1>Create Account</h1>
@@ -89,6 +91,10 @@
         <button type="submit">Register</button>
 
     </form>
+    <p>
+        Already have an account?
+        <a href="{{ url_for('login') }}">Log In</a>
+    </p>
 
     <br>
 

@@ -44,6 +44,16 @@ NOTIFICATION_TEMPLATES = {
         "subject": "Session schedule update",
         "body": "Hi {name},\n\nThere's an update to your scheduled session for '{service_title}'.\n",
     },
+    "password_reset": {
+        "subject": "Reset your Career Exposure Network password",
+        "body": (
+            "Hi {name},\n\n"
+            "Here is the link to reset your password. "
+            "This link will expire in one hour.\n\n"
+            "{reset_url}\n\n"
+            "If you didn't request a password reset, you can ignore this email.\n"
+        ),
+    },
 }
 
 

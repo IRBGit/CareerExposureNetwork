@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Complete Account Setup</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+    <div class="profile-container">
+
+        {% if current_user.role == "organization" %}
+
+            <h1>Complete Your School or Organization Profile</h1>
+
+            <p>
+                Add the information your organization will use
+                when requesting career sessions.
+            </p>
+
+        {% else %}
+
+            <h1>Complete Your Parent Account</h1>
+
+            <p class="setup-message">
+                Add the general information needed to request
+                career sessions for a student.
+            </p>
+
+        {% endif %}
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+
+                <div class="flash-messages">
+
+                    {% for category, message in messages %}
+
+                        <div class="flash-message {{ category }}">
+                            {{ message }}
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            {% endif %}
+        {% endwith %}
+
+        <form
+            method="POST"
+            action="{{ url_for('requester_setup') }}"
+        >
+
+            {% if current_user.role == "organization" %}
+
+                <label for="organization_name">
+                    School or Organization Name:
+                </label>
+
+                <input
+                    type="text"
+                    id="organization_name"
+                    name="organization_name"
+                    value="{{ request.form.get(
+                        'organization_name',
+                        requester_profile.organization_name
+                    ) }}"
+                    placeholder="Example: Bloomington High School"
+                    required
+                >
+
+                <label for="contact_person">
+                    Adult Contact Person:
+                </label>
+
+                <input
+                    type="text"
+                    id="contact_person"
+                    name="contact_person"
+                    value="{{ request.form.get(
+                        'contact_person',
+                        requester_profile.contact_person
+                    ) }}"
+                    placeholder="Example: Maria Thompson"
+                    required
+                >
+
+            {% else %}
+
+                <p>
+                    <strong>Parent or Guardian:</strong>
+                    {{ current_user.name }}
+                </p>
+
+                <p>
+                    Do not enter a child's name or other identifying
+                    student information.
+                </p>
+
+            {% endif %}
+
+            <label for="location">
+                Location:
+            </label>
+
+            <input
+                type="text"
+                id="location"
+                name="location"
+                value="{{ request.form.get(
+                    'location',
+                    requester_profile.location
+                ) }}"
+                placeholder="Example: Normal, Illinois"
+                required
+            >
+
+            {% set selected_age = request.form.get(
+                'student_age_range',
+                requester_profile.student_age_range
+            ) %}
+
+            <label for="student_age_range">
+                Student Age Range:
+            </label>
+
+            <select
+                id="student_age_range"
+                name="student_age_range"
+                required
+            >
+
+                <option value="">
+                    Select an age range
+                </option>
+
+                <option
+                    value="Elementary School"
+                    {% if selected_age == "Elementary School" %}
+                        selected
+                    {% endif %}
+                >
+                    Elementary School
+                </option>
+
+                <option
+                    value="Middle School"
+                    {% if selected_age == "Middle School" %}
+                        selected
+                    {% endif %}
+                >
+                    Middle School
+                </option>
+
+                <option
+                    value="High School"
+                    {% if selected_age == "High School" %}
+                        selected
+                    {% endif %}
+                >
+                    High School
+                </option>
+
+                <option
+                    value="College"
+                    {% if selected_age == "College" %}
+                        selected
+                    {% endif %}
+                >
+                    College
+                </option>
+
+                <option
+                    value="Multiple Age Groups"
+                    {% if selected_age == "Multiple Age Groups" %}
+                        selected
+                    {% endif %}
+                >
+                    Multiple Age Groups
+                </option>
+
+            </select>
+
+            <button type="submit">
+                Save Account Information
+            </button>
+
+        </form>
+
+        <p>
+            <a href="{{ url_for('home') }}">
+                Back to Home
+            </a>
+        </p>
+
+    </div>
+
+</body>
+
+</html>

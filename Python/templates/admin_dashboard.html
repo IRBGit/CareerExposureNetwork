@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Admin Dashboard</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+    {% include "_navbar.html" %}
+
+    <main class="admin-page">
+
+        <header class="admin-heading">
+            <div>
+                <h1>Admin Dashboard</h1>
+
+                <p>
+                    Manage users, verification records, services,
+                    session requests, reports, and audit activity.
+                </p>
+            </div>
+        </header>
+
+
+        <!-- Summary Cards -->
+
+        <section class="admin-summary-grid">
+
+            <article class="admin-summary-card">
+                <h2>{{ total_users }}</h2>
+                <p>Total Users</p>
+            </article>
+
+            <article class="admin-summary-card">
+                <h2>{{ total_services }}</h2>
+                <p>Service Listings</p>
+            </article>
+
+            <article class="admin-summary-card">
+                <h2>{{ total_requests }}</h2>
+                <p>Session Requests</p>
+            </article>
+
+            <article class="admin-summary-card">
+                <h2>{{ pending_verifications }}</h2>
+                <p>Pending Verifications</p>
+            </article>
+
+            <article class="admin-summary-card">
+                <h2>{{ open_reports }}</h2>
+                <p>Open Reports</p>
+            </article>
+
+            <article class="admin-summary-card">
+                <h2>{{ total_reports }}</h2>
+                <p>Total Reports</p>
+            </article>
+
+        </section>
+
+
+        <!-- Users -->
+
+        <section class="admin-section">
+
+            <div class="admin-section-heading">
+                <div>
+                    <h2>Users</h2>
+                    <p>Review account roles, verification, and account status.</p>
+                </div>
+            </div>
+
+            {% if users %}
+
+                <div class="admin-table-wrapper">
+
+                    <table class="admin-table">
+
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Role</th>
+                                <th>Verification</th>
+                                <th>Account Status</th>
+                                <th>Created</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for user in users %}
+
+                                <tr>
+
+                                    <td>{{ user.id }}</td>
+
+                                    <td>{{ user.name }}</td>
+
+                                    <td>{{ user.email }}</td>
+
+                                    <td>
+                                        <span class="status-badge">
+                                            {{ user.role|replace("_", " ")|title }}
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <span
+                                            class="status-badge status-{{ user.verification_status|replace('_', '-') }}"
+                                        >
+                                            {{ user.verification_status|replace("_", " ")|title }}
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <span
+                                            class="status-badge status-{{ user.active_state|replace('_', '-') }}"
+                                        >
+                                            {{ user.active_state|replace("_", " ")|title }}
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        {{ user.created_at.strftime("%Y-%m-%d") }}
+                                    </td>
+
+                                    <td>
+
+                                        <div class="admin-actions">
+
+                                            {% if user.id == current_user.id %}
+
+                                                <span class="admin-current-user">
+                                                    Current Admin
+                                                </span>
+
+                                            {% elif user.active_state == "active" %}
+
+                                                <button
+                                                    type="button"
+                                                    class="admin-action-button danger js-admin-action"
+                                                    data-url="{{ url_for(
+                                                        'api_admin_suspend_user',
+                                                        user_id=user.id
+                                                    ) }}"
+                                                    data-confirm="Suspend {{ user.name }}?"
+                                                >
+                                                    Suspend
+                                                </button>
+
+                                            {% else %}
+
+                                                <button
+                                                    type="button"
+                                                    class="admin-action-button success js-admin-action"
+                                                    data-url="{{ url_for(
+                                                        'api_admin_reinstate_user',
+                                                        user_id=user.id
+                                                    ) }}"
+                                                    data-confirm="Reinstate {{ user.name }}?"
+                                                >
+                                                    Reinstate
+                                                </button>
+
+                                            {% endif %}
+
+                                        </div>
+
+                                    </td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <p>No users were found.</p>
+
+            {% endif %}
+
+        </section>
+
+
+        <!-- Verification Records -->
+
+        <section class="admin-section">
+
+            <div class="admin-section-heading">
+                <div>
+                    <h2>Verification Records</h2>
+                    <p>Approve or reject pending verification submissions.</p>
+                </div>
+            </div>
+
+            {% if verifications %}
+
+                <div class="admin-table-wrapper">
+
+                    <table class="admin-table">
+
+                        <thead>
+                            <tr>
+                                <th>Record</th>
+                                <th>User</th>
+                                <th>Provider</th>
+                                <th>Status</th>
+                                <th>Reviewed By</th>
+                                <th>Created</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for record in verifications %}
+
+                                {% set verification_user = user_by_id.get(record.user_id) %}
+                                {% set reviewer = user_by_id.get(record.reviewed_by) %}
+
+                                <tr>
+
+                                    <td>{{ record.id }}</td>
+
+                                    <td>
+                                        {% if verification_user %}
+                                            {{ verification_user.name }}
+                                        {% else %}
+                                            User #{{ record.user_id }}
+                                        {% endif %}
+                                    </td>
+
+                                    <td>{{ record.provider_name }}</td>
+
+                                    <td>
+                                        <span
+                                            class="status-badge status-{{ record.status|replace('_', '-') }}"
+                                        >
+                                            {{ record.status|replace("_", " ")|title }}
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        {% if reviewer %}
+                                            {{ reviewer.name }}
+                                        {% else %}
+                                            Not reviewed
+                                        {% endif %}
+                                    </td>
+
+                                    <td>
+                                        {{ record.created_at.strftime("%Y-%m-%d %H:%M") }}
+                                    </td>
+
+                                    <td>
+
+                                        <div class="admin-actions">
+
+                                            {% if record.status == "pending" %}
+
+                                                <button
+                                                    type="button"
+                                                    class="admin-action-button success js-admin-action"
+                                                    data-url="{{ url_for(
+                                                        'api_admin_approve_verification',
+                                                        record_id=record.id
+                                                    ) }}"
+                                                    data-confirm="Approve this verification record?"
+                                                >
+                                                    Approve
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    class="admin-action-button danger js-admin-action"
+                                                    data-url="{{ url_for(
+                                                        'api_admin_reject_verification',
+                                                        record_id=record.id
+                                                    ) }}"
+                                                    data-confirm="Reject this verification record?"
+                                                >
+                                                    Reject
+                                                </button>
+
+                                            {% else %}
+
+                                                <span class="admin-complete-label">
+                                                    Reviewed
+                                                </span>
+
+                                            {% endif %}
+
+                                        </div>
+
+                                    </td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <p>No verification records were found.</p>
+
+            {% endif %}
+
+        </section>
+
+
+        <!-- Service Listings -->
+
+        <section class="admin-section">
+
+            <div class="admin-section-heading">
+                <div>
+                    <h2>Service Listings</h2>
+                    <p>Review professional offerings and hide inappropriate listings.</p>
+                </div>
+            </div>
+
+            {% if services %}
+
+                <div class="admin-table-wrapper">
+
+                    <table class="admin-table">
+
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Service</th>
+                                <th>Professional</th>
+                                <th>Category</th>
+                                <th>Mode</th>
+                                <th>Duration</th>
+                                <th>Price</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for service in services %}
+
+                                {% set profile = professional_by_id.get(service.professional_id) %}
+
+                                <tr>
+
+                                    <td>{{ service.id }}</td>
+
+                                    <td>
+                                        <strong>{{ service.title }}</strong>
+                                    </td>
+
+                                    <td>
+
+                                        {% if profile %}
+
+                                            {% set professional_user = user_by_id.get(profile.user_id) %}
+
+                                            {% if professional_user %}
+                                                {{ professional_user.name }}
+                                            {% else %}
+                                                User #{{ profile.user_id }}
+                                            {% endif %}
+
+                                        {% else %}
+
+                                            Unknown Professional
+
+                                        {% endif %}
+
+                                    </td>
+
+                                    <td>{{ service.category }}</td>
+
+                                    <td>
+                                        {{ service.mode|replace("_", " ")|title }}
+                                    </td>
+
+                                    <td>
+                                        {{ service.duration_minutes }} minutes
+                                    </td>
+
+                                    <td>
+
+                                        {% if service.price_type == "free" %}
+
+                                            Free
+
+                                        {% elif service.price_amount %}
+
+                                            ${{ service.price_amount }}
+
+                                        {% else %}
+
+                                            Paid
+
+                                        {% endif %}
+
+                                    </td>
+
+                                    <td>
+
+                                        {% if service.active %}
+
+                                            <span class="status-badge status-active">
+                                                Active
+                                            </span>
+
+                                        {% else %}
+
+                                            <span class="status-badge status-hidden">
+                                                Hidden
+                                            </span>
+
+                                        {% endif %}
+
+                                    </td>
+
+                                    <td>
+
+                                        {% if service.active %}
+
+                                            <button
+                                                type="button"
+                                                class="admin-action-button danger js-admin-action"
+                                                data-url="{{ url_for(
+                                                    'api_admin_hide_service',
+                                                    service_id=service.id
+                                                ) }}"
+                                                data-confirm="Hide the service '{{ service.title }}'?"
+                                            >
+                                                Hide
+                                            </button>
+
+                                        {% else %}
+
+                                            <button
+                                                type="button"
+                                                class="admin-action-button success js-admin-action"
+                                                data-url="{{ url_for(
+                                                    'api_admin_restore_service',
+                                                    service_id=service.id
+                                                ) }}"
+                                                data-confirm="Restore the service '{{ service.title }}'?"
+                                            >
+                                                Restore
+                                            </button>
+
+                                        {% endif %}
+
+                                    </td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <p>No service listings were found.</p>
+
+            {% endif %}
+
+        </section>
+
+
+        <!-- Session Requests -->
+
+        <section class="admin-section">
+
+            <div class="admin-section-heading">
+                <div>
+                    <h2>Session Requests</h2>
+                    <p>Review all requests submitted through the platform.</p>
+                </div>
+            </div>
+
+            {% if session_requests %}
+
+                <div class="admin-table-wrapper">
+
+                    <table class="admin-table">
+
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Requester</th>
+                                <th>Service</th>
+                                <th>Students</th>
+                                <th>Status</th>
+                                <th>Meeting Link</th>
+                                <th>Created</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for session_request in session_requests %}
+
+                                {% set requester = user_by_id.get(session_request.requester_id) %}
+                                {% set requested_service = service_by_id.get(session_request.service_id) %}
+
+                                <tr>
+
+                                    <td>{{ session_request.id }}</td>
+
+                                    <td>
+
+                                        {% if requester %}
+                                            {{ requester.name }}
+                                        {% else %}
+                                            User #{{ session_request.requester_id }}
+                                        {% endif %}
+
+                                    </td>
+
+                                    <td>
+
+                                        {% if requested_service %}
+                                            {{ requested_service.title }}
+                                        {% else %}
+                                            Service #{{ session_request.service_id }}
+                                        {% endif %}
+
+                                    </td>
+
+                                    <td>
+                                        {{ session_request.student_count or "Not provided" }}
+                                    </td>
+
+                                    <td>
+                                        <span
+                                            class="status-badge status-{{ session_request.status|replace('_', '-') }}"
+                                        >
+                                            {{ session_request.status|replace("_", " ")|title }}
+                                        </span>
+                                    </td>
+
+                                    <td>
+
+                                        {% if session_request.meeting_link %}
+
+                                            <a
+                                                href="{{ session_request.meeting_link }}"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                            >
+                                                Open Link
+                                            </a>
+
+                                        {% else %}
+
+                                            None
+
+                                        {% endif %}
+
+                                    </td>
+
+                                    <td>
+                                        {{ session_request.created_at.strftime("%Y-%m-%d %H:%M") }}
+                                    </td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <p>No session requests were found.</p>
+
+            {% endif %}
+
+        </section>
+
+
+        <!-- Abuse Reports -->
+
+        <section class="admin-section">
+
+            <div class="admin-section-heading">
+                <div>
+                    <h2>Abuse Reports</h2>
+                    <p>Review reports filed against users or session activity.</p>
+                </div>
+            </div>
+
+            {% if reports %}
+
+                <div class="admin-table-wrapper">
+
+                    <table class="admin-table">
+
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Reporter</th>
+                                <th>Reported User</th>
+                                <th>Session Request</th>
+                                <th>Reason</th>
+                                <th>Status</th>
+                                <th>Created</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for report in reports %}
+
+                                {% set reporter = user_by_id.get(report.reporter_id) %}
+                                {% set reported_user = user_by_id.get(report.reported_user_id) %}
+
+                                <tr>
+
+                                    <td>{{ report.id }}</td>
+
+                                    <td>
+
+                                        {% if reporter %}
+                                            {{ reporter.name }}
+                                        {% else %}
+                                            User #{{ report.reporter_id }}
+                                        {% endif %}
+
+                                    </td>
+
+                                    <td>
+
+                                        {% if reported_user %}
+                                            {{ reported_user.name }}
+                                        {% else %}
+                                            User #{{ report.reported_user_id }}
+                                        {% endif %}
+
+                                    </td>
+
+                                    <td>
+
+                                        {% if report.session_request_id %}
+                                            #{{ report.session_request_id }}
+                                        {% else %}
+                                            None
+                                        {% endif %}
+
+                                    </td>
+
+                                    <td class="preserve-lines">
+                                        {{ report.reason }}
+                                    </td>
+
+                                    <td>
+                                        <span
+                                            class="status-badge status-{{ report.status|replace('_', '-') }}"
+                                        >
+                                            {{ report.status|replace("_", " ")|title }}
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        {{ report.created_at.strftime("%Y-%m-%d %H:%M") }}
+                                    </td>
+
+                                    <td>
+
+                                        {% if report.status == "open" %}
+
+                                            <button
+                                                type="button"
+                                                class="admin-action-button success js-admin-action"
+                                                data-url="{{ url_for(
+                                                    'api_admin_resolve_report',
+                                                    report_id=report.id
+                                                ) }}"
+                                                data-confirm="Mark this report as resolved?"
+                                            >
+                                                Resolve
+                                            </button>
+
+                                        {% else %}
+
+                                            <span class="admin-complete-label">
+                                                Resolved
+                                            </span>
+
+                                        {% endif %}
+
+                                    </td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <p>No abuse reports have been submitted.</p>
+
+            {% endif %}
+
+        </section>
+
+
+        <!-- Audit Log -->
+
+        <section class="admin-section">
+
+            <div class="admin-section-heading">
+                <div>
+                    <h2>Recent Audit Activity</h2>
+                    <p>The 50 most recent recorded platform actions.</p>
+                </div>
+            </div>
+
+            {% if audit_logs %}
+
+                <div class="admin-table-wrapper">
+
+                    <table class="admin-table">
+
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Actor</th>
+                                <th>Action</th>
+                                <th>Target Type</th>
+                                <th>Target ID</th>
+                                <th>Time</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for log in audit_logs %}
+
+                                {% set actor = user_by_id.get(log.actor_id) %}
+
+                                <tr>
+
+                                    <td>{{ log.id }}</td>
+
+                                    <td>
+
+                                        {% if actor %}
+                                            {{ actor.name }}
+                                        {% else %}
+                                            System
+                                        {% endif %}
+
+                                    </td>
+
+                                    <td>
+                                        {{ log.action|replace("_", " ")|title }}
+                                    </td>
+
+                                    <td>
+                                        {{ log.target_type|replace("_", " ")|title }}
+                                    </td>
+
+                                    <td>
+                                        {{ log.target_id or "—" }}
+                                    </td>
+
+                                    <td>
+                                        {{ log.timestamp.strftime("%Y-%m-%d %H:%M") }}
+                                    </td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <p>No audit activity was found.</p>
+
+            {% endif %}
+
+        </section>
+
+    </main>
+
+
+    <script>
+        document.querySelectorAll(".js-admin-action").forEach((button) => {
+            button.addEventListener("click", async () => {
+                const confirmationMessage = button.dataset.confirm;
+
+                if (
+                    confirmationMessage &&
+                    !window.confirm(confirmationMessage)
+                ) {
+                    return;
+                }
+
+                const originalText = button.textContent.trim();
+
+                button.disabled = true;
+                button.textContent = "Working...";
+
+                try {
+                    const response = await fetch(button.dataset.url, {
+                        method: "POST",
+                        headers: {
+                            "Accept": "application/json",
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({})
+                    });
+
+                    let data = {};
+
+                    try {
+                        data = await response.json();
+                    } catch (jsonError) {
+                        data = {};
+                    }
+
+                    if (!response.ok) {
+                        throw new Error(
+                            data.error || "The admin action failed."
+                        );
+                    }
+
+                    window.location.reload();
+
+                } catch (error) {
+                    window.alert(error.message);
+
+                    button.disabled = false;
+                    button.textContent = originalText;
+                }
+            });
+        });
+    </script>
+
+</body>
+</html>

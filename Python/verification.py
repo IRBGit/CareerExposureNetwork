@@ -1,54 +1,88 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 @dataclass
 class VerificationResult:
-    """What any provider hands back after a (real or mock) verification check."""
-    status: str            # "pending", "verified", or "rejected"
-    reference_token: str   # opaque token to store -- never the actual ID document
+    """Result returned by a real or mocked identity provider."""
+
+    status: str
+    reference_token: str
     notes: str = ""
 
 
 class VerificationProvider(ABC):
-    """Common interface every identity verification provider must implement."""
+    """Interface that every verification provider must implement."""
 
     @abstractmethod
-    def submit(self, user_id: int, document_uploaded: bool) -> VerificationResult:
-        """Submit a user for verification. Returns the initial result (usually 'pending')."""
+    def submit(
+        self,
+        user_id: int,
+        document_uploaded: bool,
+    ) -> VerificationResult:
         raise NotImplementedError
 
     @abstractmethod
-    def check_status(self, reference_token: str) -> VerificationResult:
-        """Look up the current status for a previously-submitted verification."""
+    def check_status(
+        self,
+        reference_token: str,
+    ) -> VerificationResult:
         raise NotImplementedError
 
 
 class MockVerificationProvider(VerificationProvider):
     """
-    Placeholder provider for the MVP. Never touches a real ID document --
-    it only ever produces a status and a reference token, per the brief's
-    safety requirement to store no sensitive identity documents.
+    Mock provider used for the classroom MVP.
+
+    It does not store the uploaded identity document. It only returns
+    a status and an opaque reference token.
     """
 
-    def submit(self, user_id: int, document_uploaded: bool) -> VerificationResult:
-        reference_token = f"mock-{user_id}-{int(datetime.utcnow().timestamp())}"
-        notes = (
-            "Document submitted; awaiting mock review."
-            if document_uploaded
-            else "No document submitted."
-        )
-        return VerificationResult(status="pending", reference_token=reference_token, notes=notes)
+    def submit(
+        self,
+        user_id: int,
+        document_uploaded: bool,
+    ) -> VerificationResult:
+        timestamp = int(datetime.now(timezone.utc).timestamp())
+        reference_token = f"mock-{user_id}-{timestamp}"
 
-    def check_status(self, reference_token: str) -> VerificationResult:
-        return VerificationResult(status="pending", reference_token=reference_token)
+        if document_uploaded:
+            return VerificationResult(
+                status="verified",
+                reference_token=reference_token,
+                notes=(
+                    "Identity automatically approved by the "
+                    "mock verification provider."
+                ),
+            )
+
+        return VerificationResult(
+            status="pending",
+            reference_token=reference_token,
+            notes="No identity document was submitted.",
+        )
+
+    def check_status(
+        self,
+        reference_token: str,
+    ) -> VerificationResult:
+        return VerificationResult(
+            status="verified",
+            reference_token=reference_token,
+            notes=(
+                "Identity approved by the mock "
+                "verification provider."
+            ),
+        )
 
 
 def get_verification_provider() -> VerificationProvider:
     """
-    Single point of control for which provider is active. Swapping to a
-    real provider later means adding a new class above and changing the
-    return value here -- nothing else in the codebase needs to change.
+    Return the currently active verification provider.
+
+    A real provider can replace this mock provider later without
+    changing the registration and login routes.
     """
+
     return MockVerificationProvider()

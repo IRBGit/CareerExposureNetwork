@@ -7,41 +7,116 @@
 
     <title>Search Professionals</title>
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
 </head>
+
+{% include "_navbar.html" %}
 
 <body>
 
     <h1>Find a Professional</h1>
 
-    <form method="GET" action="/search" class="search-form">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages">
+                {% for category, message in messages %}
+                    <div class="flash-message {{ category }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <form
+        method="GET"
+        action="{{ url_for('search') }}"
+        class="search-form"
+    >
 
         <label for="category">Career Category:</label>
+
         <select id="category" name="category">
             <option value="">All Categories</option>
-            <option value="technology">Technology</option>
-            <option value="healthcare">Healthcare</option>
-            <option value="business">Business</option>
-            <option value="engineering">Engineering</option>
-            <option value="education">Education</option>
+
+            <option value="technology"
+                {% if request.args.get('category') == 'technology' %}
+                    selected
+                {% endif %}
+            >
+                Technology
+            </option>
+
+            <option value="healthcare"
+                {% if request.args.get('category') == 'healthcare' %}
+                    selected
+                {% endif %}
+            >
+                Healthcare
+            </option>
+
+            <option value="business"
+                {% if request.args.get('category') == 'business' %}
+                    selected
+                {% endif %}
+            >
+                Business
+            </option>
+
+            <option value="engineering"
+                {% if request.args.get('category') == 'engineering' %}
+                    selected
+                {% endif %}
+            >
+                Engineering
+            </option>
+
+            <option value="education"
+                {% if request.args.get('category') == 'education' %}
+                    selected
+                {% endif %}
+            >
+                Education
+            </option>
         </select>
 
         <label for="location">Location:</label>
+
         <input
             type="text"
             id="location"
             name="location"
             placeholder="City or State"
+            value="{{ request.args.get('location', '') }}"
         >
 
         <label for="delivery_mode">Delivery Mode:</label>
+
         <select id="delivery_mode" name="delivery_mode">
             <option value="">Any Delivery Mode</option>
-            <option value="virtual">Virtual</option>
-            <option value="in_person">In Person</option>
+
+            <option value="virtual"
+                {% if request.args.get('delivery_mode') == 'virtual' %}
+                    selected
+                {% endif %}
+            >
+                Virtual
+            </option>
+
+            <option value="in_person"
+                {% if request.args.get('delivery_mode') == 'in_person' %}
+                    selected
+                {% endif %}
+            >
+                In Person
+            </option>
         </select>
 
         <label for="service_type">Service Type:</label>
+
         <select id="service_type" name="service_type">
             <option value="">Any Service Type</option>
             <option value="guest_lecture">Guest Lecture</option>
@@ -51,6 +126,7 @@
         </select>
 
         <label for="price_type">Price:</label>
+
         <select id="price_type" name="price_type">
             <option value="">Free or Paid</option>
             <option value="free">Free</option>
@@ -58,6 +134,7 @@
         </select>
 
         <label for="audience_age">Audience Age:</label>
+
         <select id="audience_age" name="audience_age">
             <option value="">Any Age Group</option>
             <option value="elementary">Elementary School</option>
@@ -72,35 +149,85 @@
 
     <hr>
 
-    <h2>Available Professionals</h2>
+    <h2>Available Services</h2>
 
-    <div class="professional-card">
-        <h3>Jane Smith</h3>
+    {% if results %}
 
-        <p>
-            <strong>Career:</strong>
-            Software Engineer
-        </p>
+        {% for service, professional, user in results %}
 
-        <p>
-            <strong>Location:</strong>
-            Chicago, Illinois
-        </p>
+            <div class="professional-card">
 
-        <p>
-            <strong>Service:</strong>
-            Virtual Career Talk
-        </p>
+                <h3>{{ user.name }}</h3>
 
-        <p>
-            <strong>Price:</strong>
-            Free
-        </p>
+                <p>
+                    <strong>Career:</strong>
+                    {{ professional.career_field or service.category|title }}
+                </p>
 
-        <a href="/profile" class="button-link">View Profile</a>
-    </div>
+                <p>
+                    <strong>Employer:</strong>
+                    {{ professional.employer_or_affiliation or "Not provided" }}
+                </p>
 
-    <a href="/">Back to Home</a>
+                <p>
+                    <strong>Location:</strong>
+                    {{ professional.location or "Not provided" }}
+                </p>
+
+                <p>
+                    <strong>Service:</strong>
+                    {{ service.title }}
+                </p>
+
+                <p>
+                    {{ service.description or "No description provided." }}
+                </p>
+
+                <p>
+                    <strong>Delivery Mode:</strong>
+                    {{ service.mode|replace("_", " ")|title }}
+                </p>
+
+                <p>
+                    <strong>Duration:</strong>
+                    {{ service.duration_minutes }} minutes
+                </p>
+
+                <p>
+                    <strong>Price:</strong>
+                    {{ service.price_type|title }}
+
+                    {% if service.price_amount %}
+                        — ${{ service.price_amount }}
+                    {% endif %}
+                </p>
+
+                <a
+                    href="{{ url_for('request_session', service_id=service.id) }}"
+                    class="button-link"
+                >
+                    Request Session
+                </a>
+
+            </div>
+
+        {% endfor %}
+
+    {% else %}
+
+        <div class="professional-card">
+            <h3>No matching services found</h3>
+
+            <p>
+                Try removing one or more search filters.
+            </p>
+        </div>
+
+    {% endif %}
+
+    <p>
+        <a href="{{ url_for('home') }}">Back to Home</a>
+    </p>
 
 </body>
 
