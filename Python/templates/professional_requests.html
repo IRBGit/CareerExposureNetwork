@@ -145,6 +145,21 @@
 
                     {% endif %}
 
+                    <div class="request-actions">
+
+                        <a
+                            href="{{ url_for(
+                                'report_user',
+                                user_id=requester.id,
+                                session_request_id=session_request.id
+                            ) }}"
+                            class="button-link report-link"
+                        >
+                            Report Requester
+                        </a>
+
+                    </div>
+
                 </section>
 
             {% endfor %}
@@ -178,12 +193,17 @@
                     const data = await response.json();
 
                     if (!response.ok) {
-                        alert(data.error || "Unable to update the request.");
+                        alert(
+                            data.error ||
+                            "Unable to update the request."
+                        );
+
                         button.disabled = false;
                         return;
                     }
 
                     window.location.reload();
+
                 } catch (error) {
                     alert("Unable to contact the server.");
                     button.disabled = false;

@@ -1335,6 +1335,164 @@ def register_search_routes(app):
 
 def register_report_routes(app):
 
+    @app.route(
+        "/report-user/<int:user_id>",
+        methods=["GET", "POST"]
+    )
+    @login_required
+    def report_user(user_id):
+        reported_user = db.session.get(User, user_id)
+
+        if reported_user is None:
+            flash("The user you are trying to report was not found.", "error")
+            return redirect(url_for("profile"))
+
+        if reported_user.id == current_user.id:
+            flash("You cannot report your own account.", "error")
+            return redirect(url_for("profile"))
+
+        session_request_id = request.args.get(
+            "session_request_id",
+            type=int
+        )
+
+        if request.method == "POST":
+            session_request_id = request.form.get(
+                "session_request_id",
+                type=int
+            )
+
+        if session_request_id is None:
+            flash(
+                "A related session request is required.",
+                "error"
+            )
+            return redirect(url_for("profile"))
+
+        session_request = db.session.get(
+            SessionRequest,
+            session_request_id
+        )
+
+        if session_request is None:
+            flash("The related session request was not found.", "error")
+            return redirect(url_for("profile"))
+
+        service = db.session.get(
+            ServiceOffering,
+            session_request.service_id
+        )
+
+        if service is None:
+            flash("The related service was not found.", "error")
+            return redirect(url_for("profile"))
+
+        professional_profile = db.session.get(
+            ProfessionalProfile,
+            service.professional_id
+        )
+
+        if professional_profile is None:
+            flash(
+                "The professional profile was not found.",
+                "error"
+            )
+            return redirect(url_for("profile"))
+
+        professional_user = db.session.get(
+            User,
+            professional_profile.user_id
+        )
+
+        requester_user = db.session.get(
+            User,
+            session_request.requester_id
+        )
+
+        requester_reporting_professional = (
+            requester_user is not None
+            and professional_user is not None
+            and current_user.id == requester_user.id
+            and reported_user.id == professional_user.id
+        )
+
+        professional_reporting_requester = (
+            requester_user is not None
+            and professional_user is not None
+            and current_user.id == professional_user.id
+            and reported_user.id == requester_user.id
+        )
+
+        if not (
+            requester_reporting_professional
+            or professional_reporting_requester
+        ):
+            flash(
+                "You do not have permission to file this report.",
+                "error"
+            )
+            return redirect(url_for("profile"))
+
+        return_endpoint = (
+            "professional_requests"
+            if current_user.role == "professional"
+            else "my_requests"
+        )
+
+        if request.method == "POST":
+            reason = request.form.get("reason", "").strip()
+
+            if len(reason) < 10:
+                flash(
+                    "Please provide at least 10 characters explaining the report.",
+                    "error"
+                )
+
+                return render_template(
+                    "report_user.html",
+                    reported_user=reported_user,
+                    session_request=session_request,
+                    service=service,
+                    reason=reason,
+                    return_endpoint=return_endpoint,
+                )
+
+            report = Report(
+                reporter_id=current_user.id,
+                reported_user_id=reported_user.id,
+                session_request_id=session_request.id,
+                reason=reason,
+                status="open",
+            )
+
+            db.session.add(report)
+            db.session.flush()
+
+            log_audit_event(
+                current_user.id,
+                "report_filed",
+                "report",
+                report.id,
+            )
+
+            db.session.commit()
+
+            flash(
+                "Your report was submitted for administrator review.",
+                "success"
+            )
+
+            return redirect(url_for(return_endpoint))
+
+        return render_template(
+            "report_user.html",
+            reported_user=reported_user,
+            session_request=session_request,
+            service=service,
+            reason="",
+            return_endpoint=return_endpoint,
+        )
+
     @app.route("/api/reports", methods=["GET", "POST"])
     @login_required
     def api_reports():

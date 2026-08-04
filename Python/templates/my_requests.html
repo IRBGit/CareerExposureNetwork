@@ -92,7 +92,20 @@
                             {{ session_request.status|replace("_", " ")|title }}
                         </span>
                     </p>
+                    <div class="request-actions">
 
+                        <a
+                            href="{{ url_for(
+                                'report_user',
+                                user_id=professional_user.id,
+                                session_request_id=session_request.id
+                            ) }}"
+                            class="button-link report-link"
+                        >
+                            Report Professional
+                        </a>
+
+                    </div>
                 </section>
 
             {% endfor %}
