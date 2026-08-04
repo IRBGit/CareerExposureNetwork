@@ -4,3 +4,17 @@ Flask-Migrate==4.0.7
 Flask-SQLAlchemy==3.1.1
 argon2-cffi==23.1.0
 psycopg2-binary==2.9.9
+
+
+## Email Notifications
+
+The application includes SMTP-based email notification logic for:
+
+- Verification status changes
+- New session requests
+- Accepted and declined requests
+- Requested changes
+- Schedule updates
+- Password resets
+
+Live email delivery is not configured in the development environment because no SMTP server is provided. Email failures are handled safely and do not interrupt normal application workflows.
