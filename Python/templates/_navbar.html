@@ -16,6 +16,10 @@
             ({{ current_user.role|replace("_", " ")|title }})
         </span>
 
+        {% if current_user.role == "admin" %}
+        <a href="{{ url_for('admin_dashboard') }}">Admin Dashboard</a>
+        {% endif %}
+
         {% if current_user.role == "professional" %}
 
             <a href="{{ url_for('professional_setup') }}">
