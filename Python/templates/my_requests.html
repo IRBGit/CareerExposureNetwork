@@ -27,19 +27,35 @@
 
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
+
                 <div class="flash-messages">
+
                     {% for category, message in messages %}
+
                         <div class="flash-message {{ category }}">
                             {{ message }}
                         </div>
+
                     {% endfor %}
+
                 </div>
+
             {% endif %}
         {% endwith %}
+
 
         {% if submitted_requests %}
 
             {% for session_request, service, professional, professional_user in submitted_requests %}
+
+                {% set schedule_parts = session_request.proposed_times.split(
+                    "--- Confirmed Session ---"
+                ) %}
+
+                {% set audience_parts = session_request.audience_description.split(
+                    "Message from requester:",
+                    1
+                ) %}
 
                 <section class="professional-card">
 
@@ -70,28 +86,114 @@
                     </p>
 
                     <p class="preserve-lines">
-                        {{ session_request.proposed_times }}
+                        {{ schedule_parts[0].strip() }}
                     </p>
 
+
                     <p>
-                        <strong>Audience and Message:</strong>
+                        <strong>Audience:</strong>
                     </p>
 
                     <p class="preserve-lines">
-                        {{ session_request.audience_description }}
+                        {{ audience_parts[0].strip() or "Not provided" }}
                     </p>
+
+
+                    <p>
+                        <strong>Message from Requester:</strong>
+                    </p>
+
+                    <p class="preserve-lines">
+
+                        {% if audience_parts|length > 1 %}
+
+                            {{ audience_parts[1].strip() or "No message provided." }}
+
+                        {% else %}
+
+                            No separate message was provided.
+
+                        {% endif %}
+
+                    </p>
+
 
                     <p>
                         <strong>Estimated Students:</strong>
-                        {{ session_request.student_count }}
+                        {{ session_request.student_count or "Not provided" }}
                     </p>
 
                     <p>
                         <strong>Status:</strong>
+
                         <span class="request-status">
                             {{ session_request.status|replace("_", " ")|title }}
                         </span>
                     </p>
+
+
+                    {% if session_request.status == "accepted" %}
+
+                        <div class="confirmed-session-details">
+
+                            <h3>Confirmed Session</h3>
+
+                            <p class="preserve-lines">
+
+                                {% if schedule_parts|length > 1 %}
+
+                                    {{ schedule_parts[1].strip() }}
+
+                                {% else %}
+
+                                    Confirmed scheduling details were not provided.
+
+                                {% endif %}
+
+                            </p>
+
+                            {% if session_request.meeting_link %}
+
+                                <p>
+                                    <strong>Meeting Link:</strong>
+
+                                    <a
+                                        href="{{ session_request.meeting_link }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        Join Session
+                                    </a>
+                                </p>
+
+                            {% else %}
+
+                                <p>
+                                    <strong>Meeting Link:</strong>
+                                    No online meeting link was provided.
+                                </p>
+
+                            {% endif %}
+
+                        </div>
+
+                    {% endif %}
+
+
+                    <div class="request-actions">
+
+                        <a
+                            href="{{ url_for(
+                                'report_user',
+                                user_id=professional_user.id,
+                                session_request_id=session_request.id
+                            ) }}"
+                            class="button-link report-link"
+                        >
+                            Report Professional
+                        </a>
+
+                    </div>
 
                 </section>
 

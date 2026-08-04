@@ -543,6 +543,53 @@ form {
 }
 
 /* ==================================================
+   PROFESSIONAL SERVICE MANAGEMENT
+   Controls service headings and action buttons.
+   ================================================== */
+
+.service-page-heading,
+.service-card-heading,
+.service-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.service-page-heading {
+    margin-bottom: 24px;
+}
+
+.service-card-heading h2 {
+    margin-bottom: 0;
+}
+
+.service-actions {
+    justify-content: flex-start;
+    margin-top: 18px;
+}
+
+.inline-form {
+    display: inline;
+    margin: 0;
+}
+
+.service-toggle-button {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 6px;
+    background-color: #b42318;
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.service-toggle-button:hover {
+    background-color: #8f1c13;
+}
+
+/* ==================================================
    MOBILE RESPONSIVE STYLES
    Adjusts layouts for phones and smaller screens.
    ================================================== */
@@ -595,3 +642,4 @@ form {
     .confirmation-container {
         margin: 50px 15px;
     }
+}

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>My Services</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+    {% include "_navbar.html" %}
+
+    <main class="request-container">
+
+        <div class="service-page-heading">
+            <div>
+                <h1>My Services</h1>
+
+                <p>
+                    Create and manage your professional service listings.
+                </p>
+            </div>
+
+            <a
+                href="{{ url_for('create_professional_service') }}"
+                class="button-link"
+            >
+                Create New Service
+            </a>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash-message {{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% if services %}
+
+            {% for service in services %}
+
+                <section class="professional-card">
+
+                    <div class="service-card-heading">
+
+                        <h2>{{ service.title }}</h2>
+
+                        {% if service.active %}
+
+                            <span class="status-badge status-active">
+                                Active
+                            </span>
+
+                        {% elif service.id in admin_hidden_service_ids %}
+
+                            <span class="status-badge status-hidden">
+                                Hidden by Admin
+                            </span>
+
+                        {% else %}
+
+                            <span class="status-badge status-hidden">
+                                Inactive
+                            </span>
+
+                        {% endif %}
+
+                    </div>
+
+                    <p class="preserve-lines">
+                        {{ service.description or "No description provided." }}
+                    </p>
+
+                    <p>
+                        <strong>Category:</strong>
+                        {{ service.category|replace("_", " ")|title }}
+                    </p>
+
+                    <p>
+                        <strong>Delivery Mode:</strong>
+                        {{ service.mode|replace("_", " ")|title }}
+                    </p>
+
+                    <p>
+                        <strong>Duration:</strong>
+                        {{ service.duration_minutes }} minutes
+                    </p>
+
+                    <p>
+                        <strong>Price:</strong>
+
+                        {% if service.price_type == "free" %}
+                            Free
+                        {% elif service.price_amount %}
+                            ${{ service.price_amount }}
+                        {% else %}
+                            Paid
+                        {% endif %}
+                    </p>
+
+                    <p>
+                        <strong>Prerequisites:</strong>
+                        {{ service.prerequisites or "None" }}
+                    </p>
+
+                    <div class="service-actions">
+
+                        <a
+                            href="{{ url_for(
+                                'edit_professional_service',
+                                service_id=service.id
+                            ) }}"
+                            class="button-link"
+                        >
+                            Edit
+                        </a>
+
+                        {% if service.id in admin_hidden_service_ids %}
+
+                            <span class="admin-complete-label">
+                                Contact an administrator to restore this listing.
+                            </span>
+
+                        {% else %}
+
+                            <form
+                                method="POST"
+                                action="{{ url_for(
+                                    'toggle_professional_service',
+                                    service_id=service.id
+                                ) }}"
+                                class="inline-form"
+                            >
+
+                                <button
+                                    type="submit"
+                                    class="service-toggle-button"
+                                >
+                                    {% if service.active %}
+                                        Deactivate
+                                    {% else %}
+                                        Reactivate
+                                    {% endif %}
+                                </button>
+
+                            </form>
+
+                        {% endif %}
+
+                    </div>
+
+                </section>
+
+            {% endfor %}
+
+        {% else %}
+
+            <section class="professional-card">
+
+                <h2>No Services Yet</h2>
+
+                <p>
+                    Create your first service listing to begin
+                    receiving session requests.
+                </p>
+
+                <a
+                    href="{{ url_for('create_professional_service') }}"
+                    class="button-link"
+                >
+                    Create Service
+                </a>
+
+            </section>
+
+        {% endif %}
+
+    </main>
+
+</body>
+
+</html>

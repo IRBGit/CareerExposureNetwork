@@ -27,19 +27,35 @@
 
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
+
                 <div class="flash-messages">
+
                     {% for category, message in messages %}
+
                         <div class="flash-message {{ category }}">
                             {{ message }}
                         </div>
+
                     {% endfor %}
+
                 </div>
+
             {% endif %}
         {% endwith %}
+
 
         {% if incoming_requests %}
 
             {% for session_request, service, requester, requester_profile in incoming_requests %}
+
+                {% set schedule_parts = session_request.proposed_times.split(
+                    "--- Confirmed Session ---"
+                ) %}
+
+                {% set audience_parts = session_request.audience_description.split(
+                    "Message from requester:",
+                    1
+                ) %}
 
                 <section class="professional-card">
 
@@ -55,13 +71,16 @@
                         {{ requester.role|title }}
                     </p>
 
+
                     {% if requester_profile %}
 
                         {% if requester.role == "organization" %}
+
                             <p>
                                 <strong>Organization:</strong>
                                 {{ requester_profile.organization_name }}
                             </p>
+
                         {% endif %}
 
                         <p>
@@ -76,21 +95,43 @@
 
                     {% endif %}
 
+
                     <p>
                         <strong>Proposed Times:</strong>
                     </p>
 
                     <p class="preserve-lines">
-                        {{ session_request.proposed_times }}
+                        {{ schedule_parts[0].strip() }}
                     </p>
 
+
                     <p>
-                        <strong>Audience and Message:</strong>
+                        <strong>Audience:</strong>
                     </p>
 
                     <p class="preserve-lines">
-                        {{ session_request.audience_description }}
+                        {{ audience_parts[0].strip() or "Not provided" }}
                     </p>
+
+
+                    <p>
+                        <strong>Message from Requester:</strong>
+                    </p>
+
+                    <p class="preserve-lines">
+
+                        {% if audience_parts|length > 1 %}
+
+                            {{ audience_parts[1].strip() or "No message provided." }}
+
+                        {% else %}
+
+                            No separate message was provided.
+
+                        {% endif %}
+
+                    </p>
+
 
                     <p>
                         <strong>Estimated Students:</strong>
@@ -99,25 +140,90 @@
 
                     <p>
                         <strong>Status:</strong>
+
                         <span class="request-status">
                             {{ session_request.status|replace("_", " ")|title }}
                         </span>
                     </p>
 
+
+                    {% if session_request.status == "accepted" %}
+
+                        <div class="confirmed-session-details">
+
+                            <h3>Confirmed Session</h3>
+
+                            <p class="preserve-lines">
+
+                                {% if schedule_parts|length > 1 %}
+
+                                    {{ schedule_parts[1].strip() }}
+
+                                {% else %}
+
+                                    Confirmed scheduling details were not provided.
+
+                                {% endif %}
+
+                            </p>
+
+
+                            {% if session_request.meeting_link %}
+
+                                <p>
+                                    <strong>Meeting Link:</strong>
+
+                                    <a
+                                        href="{{ session_request.meeting_link }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        Open Meeting
+                                    </a>
+                                </p>
+
+                            {% else %}
+
+                                <p>
+                                    <strong>Meeting Link:</strong>
+                                    No online meeting link was provided.
+                                </p>
+
+                            {% endif %}
+
+
+                            <div class="request-actions">
+
+                                <a
+                                    href="{{ url_for(
+                                        'schedule_session_request',
+                                        session_request_id=session_request.id
+                                    ) }}"
+                                    class="button-link"
+                                >
+                                    Edit Schedule
+                                </a>
+
+                            </div>
+
+                        </div>
+
+                    {% endif %}
+
+
                     {% if session_request.status == "pending" %}
 
                         <div class="request-actions">
 
-                            <button
-                                type="button"
-                                class="request-action"
-                                data-url="{{ url_for(
-                                    'api_accept_session_request',
+                            <a
+                                href="{{ url_for(
+                                    'schedule_session_request',
                                     session_request_id=session_request.id
                                 ) }}"
+                                class="button-link"
                             >
-                                Accept
-                            </button>
+                                Accept &amp; Schedule
+                            </a>
 
                             <button
                                 type="button"
@@ -145,6 +251,22 @@
 
                     {% endif %}
 
+
+                    <div class="request-actions">
+
+                        <a
+                            href="{{ url_for(
+                                'report_user',
+                                user_id=requester.id,
+                                session_request_id=session_request.id
+                            ) }}"
+                            class="button-link report-link"
+                        >
+                            Report Requester
+                        </a>
+
+                    </div>
+
                 </section>
 
             {% endfor %}
@@ -165,28 +287,43 @@
 
     </main>
 
+
     <script>
         document.querySelectorAll(".request-action").forEach((button) => {
             button.addEventListener("click", async () => {
                 button.disabled = true;
 
+                const originalText = button.textContent.trim();
+                button.textContent = "Working...";
+
                 try {
                     const response = await fetch(button.dataset.url, {
-                        method: "POST"
+                        method: "POST",
+                        headers: {
+                            "Accept": "application/json"
+                        }
                     });
 
                     const data = await response.json();
 
                     if (!response.ok) {
-                        alert(data.error || "Unable to update the request.");
+                        alert(
+                            data.error ||
+                            "Unable to update the request."
+                        );
+
                         button.disabled = false;
+                        button.textContent = originalText;
                         return;
                     }
 
                     window.location.reload();
+
                 } catch (error) {
                     alert("Unable to contact the server.");
+
                     button.disabled = false;
+                    button.textContent = originalText;
                 }
             });
         });
