@@ -1395,6 +1395,87 @@ def register_admin_routes(app):
     there's no admin dashboard page in templates/ yet, same situation as
     the service/session-request routes."""
 
+    @app.route("/admin")
+    @login_required
+    @admin_required
+    def admin_dashboard():
+        users = User.query.order_by(User.created_at.desc()).all()
+
+        verifications = (
+            VerificationRecord.query
+            .order_by(VerificationRecord.created_at.desc())
+            .all()
+        )
+
+        services = (
+            ServiceOffering.query
+            .order_by(ServiceOffering.created_at.desc())
+            .all()
+        )
+
+        session_requests = (
+            SessionRequest.query
+            .order_by(SessionRequest.created_at.desc())
+            .all()
+        )
+
+        reports = (
+            Report.query
+            .order_by(Report.created_at.desc())
+            .all()
+        )
+
+        audit_logs = (
+            AuditLog.query
+            .order_by(AuditLog.timestamp.desc())
+            .limit(50)
+            .all()
+        )
+
+        professional_profiles = ProfessionalProfile.query.all()
+
+        user_by_id = {
+            user.id: user
+            for user in users
+        }
+
+        professional_by_id = {
+            profile.id: profile
+            for profile in professional_profiles
+        }
+
+        service_by_id = {
+            service.id: service
+            for service in services
+        }
+
+        return render_template(
+            "admin_dashboard.html",
+            users=users,
+            verifications=verifications,
+            services=services,
+            session_requests=session_requests,
+            reports=reports,
+            audit_logs=audit_logs,
+            user_by_id=user_by_id,
+            professional_by_id=professional_by_id,
+            service_by_id=service_by_id,
+            total_users=len(users),
+            total_services=len(services),
+            total_requests=len(session_requests),
+            total_reports=len(reports),
+            pending_verifications=sum(
+                1
+                for record in verifications
+                if record.status == "pending"
+            ),
+            open_reports=sum(
+                1
+                for report in reports
+                if report.status == "open"
+            ),
+        )
+
     @app.route("/api/admin/users", methods=["GET"])
     @login_required
     @admin_required
@@ -1416,6 +1497,8 @@ def register_admin_routes(app):
             }
         )
 
+    
+
     @app.route("/api/admin/users/<int:user_id>/suspend", methods=["POST"])
     @login_required
     @admin_required
@@ -1423,7 +1506,10 @@ def register_admin_routes(app):
         user = db.session.get(User, user_id)
         if user is None:
             return jsonify({"error": "User not found."}), 404
-
+        if user.id == current_user.id:
+            return jsonify(
+                {"error": "You cannot suspend your own admin account."}
+            ), 400
         user.active_state = "suspended"
         log_audit_event(current_user.id, "user_suspended", "user", user.id)
         db.session.commit()
@@ -1512,7 +1598,33 @@ def register_admin_routes(app):
         db.session.commit()
 
         return jsonify({"id": service.id, "active": service.active})
+    @app.route(
+        "/api/admin/services/<int:service_id>/restore",
+        methods=["POST"]
+    )
+    @login_required
+    @admin_required
+    def api_admin_restore_service(service_id):
+        service = db.session.get(ServiceOffering, service_id)
 
+        if service is None:
+            return jsonify({"error": "Service not found."}), 404
+
+        service.active = True
+
+        log_audit_event(
+            current_user.id,
+            "service_restored_by_admin",
+            "service_offering",
+            service.id,
+        )
+
+        db.session.commit()
+
+        return jsonify({
+            "id": service.id,
+            "active": service.active,
+        })
     @app.route("/api/admin/reports/<int:report_id>/resolve", methods=["POST"])
     @login_required
     @admin_required
