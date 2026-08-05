@@ -7,6 +7,7 @@ from argon2.exceptions import VerifyMismatchError
 from flask import Flask, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from sqlalchemy import or_
 
 from Python.db_manager import init_extensions
 from Python.extensions import db, login_manager
@@ -1198,7 +1199,7 @@ def register_routes(app):
                 proposed_times=proposed_times,
                 audience_description=combined_description,
                 student_count=student_count,
-                meeting_link=meeting_link,
+                meeting_link="",
                 status="pending",
             )
 
@@ -2451,27 +2452,70 @@ def register_admin_routes(app):
     @login_required
     @admin_required
     def admin_dashboard():
-        users = User.query.order_by(User.created_at.desc()).all()
-        verifications = VerificationRecord.query.order_by(VerificationRecord.created_at.desc()).all()
-        reports = Report.query.order_by(Report.created_at.desc()).all()
-        services = ServiceOffering.query.order_by(ServiceOffering.created_at.desc()).all()
-        audit_logs = AuditLog.query.order_by(AuditLog.timestamp.desc()).limit(50).all()
-        return jsonify(
-            {
-                "users": len(users),
-                "verifications": len(verifications),
-                "reports": len(reports),
-                "services": len(services),
-                "audit_logs": [
-                    {
-                        "action": entry.action,
-                        "target_type": entry.target_type,
-                        "target_id": entry.target_id,
-                        "timestamp": entry.timestamp.isoformat() if entry.timestamp else None,
-                    }
-                    for entry in audit_logs
-                ],
-            }
+        users = User.query.order_by(
+            User.created_at.desc()
+        ).all()
+
+        verifications = VerificationRecord.query.order_by(
+            VerificationRecord.created_at.desc()
+        ).all()
+
+        services = ServiceOffering.query.order_by(
+            ServiceOffering.created_at.desc()
+        ).all()
+
+        session_requests = SessionRequest.query.order_by(
+            SessionRequest.created_at.desc()
+        ).all()
+
+        reports = Report.query.order_by(
+            Report.created_at.desc()
+        ).all()
+
+        audit_logs = AuditLog.query.order_by(
+            AuditLog.timestamp.desc()
+        ).limit(50).all()
+
+        professional_profiles = ProfessionalProfile.query.all()
+
+        user_by_id = {
+            user.id: user
+            for user in users
+        }
+
+        professional_by_id = {
+            profile.id: profile
+            for profile in professional_profiles
+        }
+
+        service_by_id = {
+            service.id: service
+            for service in services
+        }
+
+        return render_template(
+            "admin_dashboard.html",
+            users=users,
+            verifications=verifications,
+            services=services,
+            session_requests=session_requests,
+            reports=reports,
+            audit_logs=audit_logs,
+            user_by_id=user_by_id,
+            professional_by_id=professional_by_id,
+            service_by_id=service_by_id,
+            total_users=len(users),
+            total_services=len(services),
+            total_requests=len(session_requests),
+            pending_verifications=sum(
+                record.status == "pending"
+                for record in verifications
+            ),
+            open_reports=sum(
+                report.status == "open"
+                for report in reports
+            ),
+            total_reports=len(reports),
         )
 
 
