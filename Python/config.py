@@ -24,4 +24,14 @@ class Config:
     def init_app(app):
         database_uri = app.config.get("SQLALCHEMY_DATABASE_URI", "")
         if database_uri.startswith("postgres://"):
-            app.config["SQLALCHEMY_DATABASE_URI"] = database_uri.replace("postgres://", "postgresql://", 1)
+            app.config["SQLALCHEMY_DATABASE_URI"] = database_uri.replace(
+                "postgres://",
+                "postgresql+psycopg://",
+                1,
+            )
+        elif database_uri.startswith("postgresql://"):
+            app.config["SQLALCHEMY_DATABASE_URI"] = database_uri.replace(
+                "postgresql://",
+                "postgresql+psycopg://",
+                1,
+            )
