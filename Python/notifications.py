@@ -12,11 +12,13 @@ interrupt the application's normal workflow.
 import os
 import smtplib
 from email.mime.text import MIMEText
+from pathlib import Path
 
 from dotenv import load_dotenv
 
 
-load_dotenv()
+# Load .env from the project root (parent of Python/), not just the cwd.
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 
 SMTP_HOST = os.environ.get("SMTP_HOST", "localhost")
@@ -25,7 +27,7 @@ SMTP_USERNAME = os.environ.get("SMTP_USERNAME", "")
 SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 FROM_ADDRESS = os.environ.get(
     "NOTIFICATIONS_FROM_ADDRESS",
-    "no-reply@careerexposurenetwork.org",
+    SMTP_USERNAME or "no-reply@careerexposurenetwork.org",
 )
 
 
