@@ -1,32 +1,74 @@
-# CareerExposureNetwork
-IT391 python project
-Render website hosting
-Flask Backend communication
-Postgres database
-argon2 password encryption
-SQLAlchemy
-Flask-Migrate / Alembic
-Docker
-SMTPlib emails
-datetime audit log
+# Career Exposure Network
 
-## Database Setup Outline
+![Tests](https://github.com/IRBGit/CareerExposureNetwork/actions/workflows/tests.yml/badge.svg)
 
-- `config.py` for environment-based database URLs
-- `extensions.py` for shared Flask-SQLAlchemy and Flask-Migrate objects
-- `db_manager.py` for initialization, connection checks, and table helpers
-- `models.py` for ORM table definitions
-- `migrations/` for Alembic revision files
+A web app that connects K-12 students with professors and industry professionals for career talks, mock interviews and "day in the life" sessions. Parents and schools request a session, professionals offer their time, and an admin team keeps everything safe.
 
-## Initial Tables
+I built this with a team for a software engineering course (IT 391 at Illinois State University) and kept improving it afterward. The idea came from a simple question: how does a middle schooler who likes computers ever get to talk to a real engineer?
 
-- `users`
-- `verification_records`
-- `organization_profiles`
-- `professional_profiles`
+<!-- Add 2 or 3 screenshots or a short GIF here: home page, search results, a session request. -->
 
-## Database Notes
+## What it does
 
-- SQLite is the default local development database.
-- PostgreSQL is the production target.
-- Alembic is used so schema changes are tracked as versioned migration files instead of being recreated manually.
+- **Accounts for three kinds of users:** professionals, parents and schools or organizations, plus admin accounts created from the command line.
+- **Identity verification:** new users go through a verification step before they can offer or request sessions. The provider is behind an interface, so the classroom mock can be swapped for a real service later.
+- **Service listings and search:** professionals list what they offer (guest lecture, career Q&A, mock interview), and families and schools search by field, location, audience age, format and alma mater. Only verified, active professionals show up.
+- **Session requests:** request a session, then accept, decline, request changes or schedule it.
+- **Safety tools:** users can report each other, admins can suspend or reinstate accounts, review verifications and hide listings, and every safety-related action goes into an audit log.
+- **Email notifications** for verification changes, requests, schedule updates and password resets, with failures handled so the app keeps working without an email server.
+
+## Tech stack
+
+Python, Flask, Flask-Login, SQLAlchemy, Flask-Migrate (Alembic), PostgreSQL in production, SQLite for local development, Argon2 password hashing, Gunicorn, Render, pytest and GitHub Actions.
+
+## My part
+
+<!-- Edit this to match what you did. From the commit history: -->
+I set up the database layer (the models, the SQLAlchemy and Flask-Migrate setup and the first Alembic migration), fixed the PostgreSQL connection handling, and got the app deployed to production on Render with environment-based configuration. I also added the automated test suite and CI.
+
+Thanks to my teammates on the original project for the rest of the features.
+
+## Run it locally
+
+You need Python 3.10 or newer.
+
+```bash
+git clone https://github.com/YOUR-USERNAME/YOUR-REPO.git
+cd YOUR-REPO
+python -m venv venv
+source venv/bin/activate        # on Windows: venv\Scripts\activate
+pip install -r requirements.txt
+flask --app Python.app db upgrade
+flask --app Python.app run
+```
+
+Then open http://127.0.0.1:5000. It uses a local SQLite file by default, so there is nothing else to set up.
+
+To make an admin account, run `flask --app Python.app create-admin` and answer the prompts.
+
+## Run the tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests cover sign-up, Argon2 password hashing, login, suspended accounts, the verification step, admin-only pages and the rule that search only shows verified, active professionals.
+
+## Project layout
+
+```
+Python/
+  app.py            routes and app factory
+  models.py         database tables
+  config.py         environment-based settings
+  verification.py   identity verification interface and mock provider
+  notifications.py  email notifications
+  templates/        HTML pages
+migrations/         Alembic migration files
+tests/              pytest suite
+```
+
+## Deployment
+
+`render.yaml` describes the Render setup: a Gunicorn web service, a PostgreSQL database, and migrations run before each deploy. Secrets such as `SECRET_KEY` and the SMTP login come from environment variables and are never stored in the repo.
