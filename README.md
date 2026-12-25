@@ -8,6 +8,22 @@ I built this with a team for a software engineering course (IT 391 at Illinois S
 
 <!-- Add 2 or 3 screenshots or a short GIF here: home page, search results, a session request. -->
 
+## Live demo
+
+**https://YOUR-USERNAME.pythonanywhere.com**
+
+Every demo account uses the password `DemoPass123!`.
+
+| Account | Email | Try this |
+| --- | --- | --- |
+| Parent | `parent.demo@example.com` | Search for a professional and request a session |
+| School | `school.demo@example.com` | The same, as an organization |
+| Professional (software) | `maya.chen@example.com` | Manage listings and answer requests |
+| Professional (nursing) | `andre.williams@example.com` | Manage listings and answer requests |
+| Professional (aerospace) | `sofia.ramirez@example.com` | Manage listings and answer requests |
+
+The people and companies are made up. Anyone can use these accounts, so please don't enter real personal information. The data gets reset from time to time.
+
 ## What it does
 
 - **Accounts for three kinds of users:** professionals, parents and schools or organizations, plus admin accounts created from the command line.
@@ -19,12 +35,12 @@ I built this with a team for a software engineering course (IT 391 at Illinois S
 
 ## Tech stack
 
-Python, Flask, Flask-Login, SQLAlchemy, Flask-Migrate (Alembic), PostgreSQL in production, SQLite for local development, Argon2 password hashing, Gunicorn, Render, pytest and GitHub Actions.
+Python, Flask, Flask-Login, SQLAlchemy, Flask-Migrate (Alembic), SQLite, Argon2 password hashing, PythonAnywhere, pytest and GitHub Actions.
 
 ## My part
 
 <!-- Edit this to match what you did. From the commit history: -->
-I set up the database layer (the models, the SQLAlchemy and Flask-Migrate setup and the first Alembic migration), fixed the PostgreSQL connection handling, and got the app deployed to production on Render with environment-based configuration. I also added the automated test suite and CI.
+I set up the database layer (the models, the SQLAlchemy and Flask-Migrate setup and the first Alembic migration) and set up the PythonAnywhere deployment with environment-based configuration. I also added the automated test suite and CI.
 
 Thanks to my teammates on the original project for the rest of the features.
 
@@ -44,6 +60,8 @@ flask --app Python.app run
 
 Then open http://127.0.0.1:5000. It uses a local SQLite file by default, so there is nothing else to set up.
 
+To add the demo accounts and listings, run `python -m scripts.seed_demo_data`.
+
 To make an admin account, run `flask --app Python.app create-admin` and answer the prompts.
 
 ## Run the tests
@@ -53,7 +71,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The tests cover sign-up, Argon2 password hashing, login, suspended accounts, the verification step, admin-only pages and the rule that search only shows verified, active professionals.
+The tests cover sign-up, Argon2 password hashing, login, suspended accounts, the verification step, admin-only pages, the demo data script and the rule that search only shows verified, active professionals.
 
 ## Project layout
 
@@ -66,9 +84,13 @@ Python/
   notifications.py  email notifications
   templates/        HTML pages
 migrations/         Alembic migration files
+scripts/            demo data script
 tests/              pytest suite
+deploy/             PythonAnywhere WSGI template
+docs/               deployment guide
+wsgi.py             production entry point
 ```
 
 ## Deployment
 
-`render.yaml` describes the Render setup: a Gunicorn web service, a PostgreSQL database, and migrations run before each deploy. Secrets such as `SECRET_KEY` and the SMTP login come from environment variables and are never stored in the repo.
+The app runs on PythonAnywhere's free plan with a SQLite database. [docs/DEPLOY_PYTHONANYWHERE.md](docs/DEPLOY_PYTHONANYWHERE.md) walks through the setup, the monthly renewal and resetting the demo. Secrets such as `SECRET_KEY` live in a `.env` file that is never stored in the repo; [.env.example](.env.example) lists the settings.
