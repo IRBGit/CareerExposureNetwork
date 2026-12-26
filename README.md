@@ -6,11 +6,10 @@ A web app that connects K-12 students with professors and industry professionals
 
 I built this with a team for a software engineering course (IT 391 at Illinois State University) and kept improving it afterward. The idea came from a simple question: how does a middle schooler who likes computers ever get to talk to a real engineer?
 
-<!-- Add 2 or 3 screenshots or a short GIF here: home page, search results, a session request. -->
 
 ## Live demo
 
-**https://YOUR-USERNAME.pythonanywhere.com**
+**https://IRBeebe.pythonanywhere.com**
 
 Every demo account uses the password `DemoPass123!`.
 
@@ -39,39 +38,9 @@ Python, Flask, Flask-Login, SQLAlchemy, Flask-Migrate (Alembic), SQLite, Argon2 
 
 ## My part
 
-<!-- Edit this to match what you did. From the commit history: -->
 I set up the database layer (the models, the SQLAlchemy and Flask-Migrate setup and the first Alembic migration) and set up the PythonAnywhere deployment with environment-based configuration. I also added the automated test suite and CI.
 
 Thanks to my teammates on the original project for the rest of the features.
-
-## Run it locally
-
-You need Python 3.10 or newer.
-
-```bash
-git clone https://github.com/YOUR-USERNAME/YOUR-REPO.git
-cd YOUR-REPO
-python -m venv venv
-source venv/bin/activate        # on Windows: venv\Scripts\activate
-pip install -r requirements.txt
-flask --app Python.app db upgrade
-flask --app Python.app run
-```
-
-Then open http://127.0.0.1:5000. It uses a local SQLite file by default, so there is nothing else to set up.
-
-To add the demo accounts and listings, run `python -m scripts.seed_demo_data`.
-
-To make an admin account, run `flask --app Python.app create-admin` and answer the prompts.
-
-## Run the tests
-
-```bash
-pip install -r requirements-dev.txt
-pytest
-```
-
-The tests cover sign-up, Argon2 password hashing, login, suspended accounts, the verification step, admin-only pages, the demo data script and the rule that search only shows verified, active professionals.
 
 ## Project layout
 
@@ -91,6 +60,3 @@ docs/               deployment guide
 wsgi.py             production entry point
 ```
 
-## Deployment
-
-The app runs on PythonAnywhere's free plan with a SQLite database. [docs/DEPLOY_PYTHONANYWHERE.md](docs/DEPLOY_PYTHONANYWHERE.md) walks through the setup, the monthly renewal and resetting the demo. Secrets such as `SECRET_KEY` live in a `.env` file that is never stored in the repo; [.env.example](.env.example) lists the settings.
